@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useData } from "./DataProvider";
 import { Avatar, Button, Field, Modal, Segmented, cx } from "./ui";
-import { CommentThread, TaskPersonPanel } from "./TaskPersonPanel";
+import { CommentThread, TaskPersonView } from "./TaskPersonPanel";
 import { useActions } from "@/lib/actions";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
 import { taskTitle } from "@/lib/project-utils";
@@ -173,9 +173,11 @@ export function TaskForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={task ? (ro ? taskTitle(task, lang) : t("task.edit")) : t("task.new")}
+      title={person ? members.find((m) => m.email === person)?.name ?? person : task ? (ro ? taskTitle(task, lang) : t("task.edit")) : t("task.new")}
       side
-      footer={
+      footer={person ? (
+        <Button onClick={() => setPerson(null)}>{t("task.backToEdit")}</Button>
+      ) : (
         <>
           {error && <span className="mr-auto self-center text-[13px] text-danger">{error}</span>}
           {task && canEditAll && (
@@ -190,8 +192,13 @@ export function TaskForm({
             </Button>
           )}
         </>
+      )
       }
     >
+      {person ? (
+        <TaskPersonView email={person} task={task} />
+      ) : (
+      <>
       {canEditAll && (
         <>
           {!task && (
@@ -398,7 +405,8 @@ export function TaskForm({
           <CommentThread task={task} />
         </section>
       )}
-      {person && <TaskPersonPanel email={person} task={task} onClose={() => setPerson(null)} />}
+      </>
+      )}
     </Modal>
   );
 }
