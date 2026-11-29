@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useData } from "@/components/DataProvider";
@@ -11,20 +11,30 @@ import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBa
 import { useActions } from "@/lib/actions";
 import { taskTitle } from "@/lib/project-utils";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
+import { useBoardDrag } from "@/lib/useBoardDrag";
 import type { Task, TaskStatus } from "@/lib/types";
 
 const COLUMNS: TaskStatus[] = ["todo", "doing", "review", "revise", "done"];
+const ROUTINE = "__routine__";
 
-function TaskCard({ task, onOpen, onDragStart }: { task: Task; onOpen: () => void; onDragStart: () => void }) {
+type CardBind = {
+  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
+  onClickCapture: (e: ReactMouseEvent) => void;
+};
+
+function TaskCard({ task, onOpen, bind, dim, ghost }: { task: Task; onOpen: () => void; bind?: CardBind; dim?: boolean; ghost?: boolean }) {
   const { t, lang } = useAuth();
   const { memberName, members } = useData();
   const done = task.status === "done";
   const subDone = task.subtasks.filter((s) => s.done).length;
   return (
     <article
-      draggable
-      onDragStart={onDragStart}
-      className="bg-white rounded-[16px] p-3.5 flex flex-col gap-2.5 cursor-grab active:cursor-grabbing"
+      {...bind}
+      className={cx(
+        "bg-white rounded-[16px] p-3.5 flex flex-col gap-2.5 select-none cursor-grab active:cursor-grabbing [-webkit-touch-callout:none] transition-opacity",
+        dim && "opacity-40",
+        ghost && "cursor-grabbing shadow-[0_18px_30px_rgba(40,30,20,.2)]"
+      )}
     >
       <div className="flex justify-between items-center gap-2">
         <TaskKindTag task={task} />
@@ -57,8 +67,128 @@ function TaskCard({ task, onOpen, onDragStart }: { task: Task; onOpen: () => voi
         </div>
         <DueLabel date={task.due} done={done} className="text-[12px]" />
       </div>
-      <TaskActions task={task} />
+      {!ghost && <TaskActions task={task} />}
     </article>
+  );
+}
+
+/** 每栏底部的「+ 新增任务」：直接输入名称，按 Enter 连续添加（管理员） */
+function QuickAdd({ status }: { status: TaskStatus }) {
+  const { t, member } = useAuth();
+  const { projects, members } = useData();
+  const { createTask } = useActions();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+  const [target, setTarget] = useState(ROUTINE);
+  const [busy, setBusy] = useState(false);
+  const openProjects = projects.filter((p) => p.status !== "cancelled" && p.status !== "done");
+
+  const open = () => {
+    setTarget(openProjects[0]?.id ?? ROUTINE);
+    setEditing(true);
+  };
+  const close = () => {
+    setEditing(false);
+    setTitle("");
+  };
+
+  const submit = async () => {
+    const name = title.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    try {
+      const due = addDays(todayStr(), 3);
+      if (target === ROUTINE) {
+        const assignees = member ? [member.email] : [];
+        const admins = members.filter((m) => m.role === "admin" && m.active).map((m) => m.email);
+        await createTask({
+          kind: "routine",
+          repeat: "none",
+          projectId: "",
+          projectName: "",
+          memberEmails: Array.from(new Set([...assignees, ...admins])),
+          title: name,
+          description: "",
+          assigneeEmails: assignees,
+          due,
+          priority: "medium",
+          status,
+          subtasks: [],
+          note: "",
+        });
+      } else {
+        const proj = openProjects.find((p) => p.id === target);
+        if (!proj) return;
+        const assignees = member && proj.memberEmails.includes(member.email) ? [member.email] : [];
+        await createTask({
+          kind: "project",
+          projectId: proj.id,
+          projectName: proj.name,
+          serviceType: proj.services[0]?.type,
+          memberEmails: proj.memberEmails,
+          title: name,
+          description: "",
+          assigneeEmails: assignees,
+          due,
+          priority: "medium",
+          status,
+          subtasks: [],
+          note: "",
+        });
+      }
+      setTitle("");
+    } catch (e) {
+      console.error(e);
+      alert(t("err.generic"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing)
+    return (
+      <button
+        type="button"
+        onClick={open}
+        className="w-full h-10 rounded-[14px] px-3 flex items-center gap-2 text-[13px] text-muted hover:bg-white/60 cursor-pointer"
+      >
+        <Icon name="plus" size={14} />
+        {t("task.quickAdd")}
+      </button>
+    );
+
+  return (
+    <div className="bg-white rounded-[16px] p-3 flex flex-col gap-2">
+      <input
+        autoFocus
+        className="field"
+        placeholder={t("task.quickAddPh")}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submit();
+          } else if (e.key === "Escape") close();
+        }}
+      />
+      <select className="field" value={target} onChange={(e) => setTarget(e.target.value)} aria-label={t("task.quickAddTarget")}>
+        {openProjects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+        <option value={ROUTINE}>{t("task.quickAddRoutine")}</option>
+      </select>
+      <div className="flex gap-2 justify-end">
+        <Button size="sm" variant="ghost" onClick={close}>
+          {t("common.cancel")}
+        </Button>
+        <Button size="sm" variant="primary" disabled={!title.trim() || busy} onClick={submit}>
+          {t("task.quickAddBtn")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -72,7 +202,6 @@ function TasksInner() {
   const [form, setForm] = useState<{ task?: Task; routine?: boolean } | null>(null);
   const [mobileCol, setMobileCol] = useState<Task["status"]>("todo");
   const [kind, setKind] = useState<"all" | "project" | "routine">("all");
-  const [dragId, setDragId] = useState<string | null>(null);
   const [showAllDone, setShowAllDone] = useState(false);
   const today = todayStr();
 
@@ -102,15 +231,19 @@ function TasksInner() {
     return map;
   }, [tasks, today]);
 
-  const drop = async (status: TaskStatus) => {
-    const tk = tasks.find((x) => x.id === dragId);
-    setDragId(null);
-    if (!tk || tk.status === status) return;
+  // 与原有权限规则一致：日常事务不经审核；员工只能在 待开始 / 进行中 / 待审核 之间移动
+  const canMove = (tk: Task, target: string) => {
+    const status = target as TaskStatus;
+    if (tk.status === status) return false;
     const mine = !!member && tk.assigneeEmails.includes(member.email);
-    // 日常事务：不经审核，拖到「已完成」直接完成
+    if (tk.kind === "routine") return (isAdmin || mine) && status !== "review" && status !== "revise";
+    return isAdmin || (mine && ["todo", "doing", "review"].includes(status));
+  };
+
+  const moveTask = async (tk: Task, target: string) => {
+    const status = target as TaskStatus;
+    if (!canMove(tk, target)) return;
     if (tk.kind === "routine") {
-      if (!isAdmin && !mine) return;
-      if (status === "review" || status === "revise") return;
       if (status === "done") {
         await api("/api/routine/complete", { id: tk.id }).catch(() => alert(t("err.permission")));
         return;
@@ -118,8 +251,7 @@ function TasksInner() {
       await setTaskStatus(tk, status).catch(() => alert(t("err.permission")));
       return;
     }
-    // 员工：只能在 待开始 / 进行中 / 待审核 之间移动；打回与批准由管理员操作
-    if (!isAdmin && (!mine || !["todo", "doing", "review"].includes(status))) return;
+    // 打回需要填写修改要点，打开表单处理
     if (status === "revise") {
       setForm({ task: tk });
       return;
@@ -127,12 +259,15 @@ function TasksInner() {
     await setTaskStatus(tk, status).catch(() => alert(t("err.permission")));
   };
 
+  const { bind, view, swallowAfterDrag } = useBoardDrag<Task>(canMove, moveTask);
+
   const closeForm = () => {
     setForm(null);
     if (params.get("task")) router.replace("/tasks");
   };
 
   const active = members.filter((m) => m.active);
+  const hot = (col: TaskStatus) => !!view && view.over === col && view.allowed;
 
   return (
     <>
@@ -206,7 +341,7 @@ function TasksInner() {
         </section>
       )}
 
-      {/* 手机：用标签切换状态，一次只看一栏 */}
+      {/* 手机：用标签切换状态，一次只看一栏；拖动卡片到标签上即可更改状态 */}
       <div role="tablist" aria-label={t("proj.status")} className="md:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none]">
         {COLUMNS.map((col) => {
           const n = filtered.filter((x) => x.status === col).length;
@@ -216,11 +351,13 @@ function TasksInner() {
               key={col}
               type="button"
               role="tab"
+              data-drop={col}
               aria-selected={on}
               onClick={() => setMobileCol(col)}
               className={cx(
-                "flex-none h-9 pl-3 pr-2 rounded-full text-[13px] font-medium flex items-center gap-1.5 border cursor-pointer",
-                on ? "bg-brand text-white border-transparent" : "bg-white text-ink-2 border-line"
+                "flex-none h-9 pl-3 pr-2 rounded-full text-[13px] font-medium flex items-center gap-1.5 border cursor-pointer transition-shadow",
+                on ? "bg-brand text-white border-transparent" : "bg-white text-ink-2 border-line",
+                hot(col) && "ring-2 ring-accent ring-offset-2 ring-offset-paper"
               )}
             >
               <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: TASK_STATUS_COLORS[col][2] }} />
@@ -243,9 +380,12 @@ function TasksInner() {
             return (
               <section
                 key={col}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => drop(col)}
-                className={cx("bg-[#E9E6E1] rounded-[20px] p-3 flex-col gap-2.5 md:min-h-[240px]", col === mobileCol ? "flex" : "hidden md:flex")}
+                data-drop={col}
+                className={cx(
+                  "bg-[#E9E6E1] rounded-[20px] p-3 flex-col gap-2.5 md:min-h-[240px] transition-shadow",
+                  col === mobileCol ? "flex" : "hidden md:flex",
+                  hot(col) && "ring-2 ring-accent ring-offset-2 ring-offset-paper"
+                )}
               >
                 <div className="flex items-center justify-between px-1.5 py-1">
                   <h2 className="m-0 text-[14px] font-bold flex items-center gap-2">
@@ -258,18 +398,42 @@ function TasksInner() {
                 </div>
                 {list.length === 0 && <p className="md:hidden m-0 py-6 text-center text-[13px] text-muted">{t("common.none")}</p>}
                 {list.map((x) => (
-                  <TaskCard key={x.id} task={x} onOpen={() => setForm({ task: x })} onDragStart={() => setDragId(x.id)} />
+                  <TaskCard
+                    key={x.id}
+                    task={x}
+                    onOpen={() => setForm({ task: x })}
+                    bind={{ onPointerDown: bind(x), onClickCapture: swallowAfterDrag }}
+                    dim={view?.item.id === x.id}
+                  />
                 ))}
                 {col === "done" && total > 10 && (
                   <Button size="sm" variant="ghost" onClick={() => setShowAllDone((v) => !v)}>
                     {showAllDone ? "−" : t("common.viewAll")}
                   </Button>
                 )}
+                {isAdmin && col !== "revise" && <QuickAdd status={col} />}
               </section>
             );
           })}
         </div>
       </div>
+
+      {/* 拖动时跟随手指的卡片 */}
+      {view && (
+        <div
+          aria-hidden="true"
+          className="fixed z-[60] pointer-events-none"
+          style={{
+            left: view.x - view.offX,
+            top: view.y - view.offY,
+            width: view.w,
+            transform: "rotate(2deg)",
+            opacity: view.over && !view.allowed ? 0.55 : 0.97,
+          }}
+        >
+          <TaskCard task={view.item} onOpen={() => {}} ghost />
+        </div>
+      )}
 
       {form && <TaskForm open task={form.task} routine={form.routine} onClose={closeForm} />}
     </>
