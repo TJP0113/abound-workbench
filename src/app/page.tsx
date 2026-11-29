@@ -102,15 +102,15 @@ export default function Dashboard() {
               <span className="text-[12px] text-ink-2">{t("dash.today")}</span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-[40px] font-semibold tracking-tight leading-none">{myToday.length}</span>
-                <span className="text-[26px] font-medium text-[#B5AFA7] leading-none">/ {mine.length}</span>
+                <span className="text-[26px] font-medium text-[#8A847C] leading-none">/ {mine.length}</span>
                 <span className="text-[12px] text-muted ml-1">{t("dash.ofTasks")}</span>
               </div>
               {isAdmin && (
-                <div className="flex gap-4 text-[12px] text-muted mt-2">
-                  <Link href="/tasks" className="no-underline text-muted hover:text-ink">
+                <div className="flex gap-5 text-[12px] text-muted mt-1">
+                  <Link href="/tasks" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
                     {t("dash.overdueTasks")} <b className={overdueTasks.length ? "text-danger" : "text-ink"}>{overdueTasks.length}</b>
                   </Link>
-                  <Link href="/tasks" className="no-underline text-muted hover:text-ink">
+                  <Link href="/tasks" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
                     {t("dash.toReview")} <b className="text-ink">{toReview.length}</b>
                   </Link>
                 </div>
@@ -154,7 +154,7 @@ export default function Dashboard() {
               {revisions.map((x) => (
                 <div key={x.id} className="flex flex-col gap-2 p-3.5 rounded-[16px] bg-well">
                   <div className="flex justify-between gap-2">
-                    <button type="button" onClick={() => setOpen(x)} className="text-left text-[14px] font-medium cursor-pointer">
+                    <button type="button" onClick={() => setOpen(x)} className="text-left text-[14px] font-medium cursor-pointer py-1.5 -my-1.5">
                       {taskTitle(x, lang)}
                     </button>
                     <DueLabel date={x.due} className="text-[12px]" />
@@ -181,7 +181,7 @@ export default function Dashboard() {
           <div className="flex flex-wrap justify-between items-start gap-3 px-5 pt-5 pb-3.5">
             <div className="flex flex-col gap-0.5">
               <h2 className="m-0 text-[15px] font-semibold">{t("dash.myTasks")}</h2>
-              <span className="text-[12px] text-muted">{range === "today" ? t("dash.leadHint", { n: LEAD_DAYS }) : t("dash.allOpen")}</span>
+              {range === "week" && <span className="text-[12px] text-muted">{t("dash.allOpen")}</span>}
             </div>
             <Segmented
               label={t("dash.myTasks")}
@@ -193,7 +193,7 @@ export default function Dashboard() {
               ]}
             />
           </div>
-          <div className="hidden @2xl:grid grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-3 px-5 py-2 border-y border-line-soft text-[11.5px] text-muted">
+          <div className="hidden @2xl:grid grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-3 px-5 py-2 border-y border-line-soft text-[12px] text-muted">
             <span>{t("task.title")}</span>
             <span>{t("task.due")}</span>
             <span>{t("proj.status")}</span>
@@ -203,10 +203,10 @@ export default function Dashboard() {
           {shown.slice(0, 12).map((x) => (
             <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-x-3 gap-y-2 items-center px-5 py-3 border-b border-[#F5F3F0]">
               <div className="min-w-0 flex flex-col gap-1">
-                <button type="button" onClick={() => setOpen(x)} className="text-left text-[13.5px] font-medium cursor-pointer truncate">
+                <button type="button" onClick={() => setOpen(x)} className="text-left text-[13.5px] font-medium cursor-pointer truncate py-1.5 -my-1.5">
                   {taskTitle(x, lang)}
                 </button>
-                <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+                <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
                   <TaskKindTag task={x} />
                   <span className="@2xl:hidden">
                     <StatusDot dot={TASK_STATUS_COLORS[x.status][2]}>{taskStatusLabel(x.status)}</StatusDot>
@@ -224,7 +224,7 @@ export default function Dashboard() {
             </div>
           ))}
           <div className="p-3 flex justify-center mt-auto">
-            <Link href="/tasks" className="h-9 px-5 rounded-full border border-line text-[12.5px] font-semibold no-underline flex items-center">
+            <Link href="/tasks" className="h-11 md:h-9 px-5 rounded-full border border-line text-[12.5px] font-semibold no-underline flex items-center">
               {t("common.viewAll")}
             </Link>
           </div>
@@ -234,7 +234,7 @@ export default function Dashboard() {
         <div className="max-md:contents flex flex-col gap-4 min-w-0">
           {isAdmin && (
             <Card className="max-md:order-6 flex flex-col gap-4">
-              <SectionTitle aside={<Link href="/projects" className="text-[12px] font-semibold text-muted no-underline">{t("common.viewAll")}</Link>}>
+              <SectionTitle aside={<Link href="/projects" className="text-[12px] font-semibold text-muted no-underline inline-flex items-center min-h-10 px-2 -mx-2 -my-2">{t("common.viewAll")}</Link>}>
                 {t("dash.progress")}
               </SectionTitle>
               {open_.length === 0 && <EmptyState>{t("proj.empty")}</EmptyState>}
@@ -252,7 +252,7 @@ export default function Dashboard() {
                         <span className="font-bold">{pct}%</span>
                       </div>
                       <ProgressBar pct={pct} />
-                      <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11.5px] text-muted items-center">
+                      <div className="flex flex-wrap gap-x-2 gap-y-1 text-[12px] text-muted items-center">
                         <ServiceTag type={type} variant={p.services[0]?.variant} label={p.services[0]?.label} />
                         {cur?.stage && <span>{t("dash.current", { stage: stage(cur.stage) })}</span>}
                         {p.dueDate && <span>{t("dash.due", { date: formatDate(p.dueDate, lang) })}</span>}
@@ -272,14 +272,14 @@ export default function Dashboard() {
                 return (
                   <Link key={a.key} href={a.link} className="no-underline text-ink flex items-center gap-3 p-2.5 rounded-[16px] border border-line-soft hover:bg-well">
                     <span
-                      className="flex-none min-w-[60px] h-6 px-2 box-border rounded-full text-[11.5px] font-bold inline-flex items-center justify-center"
+                      className="flex-none min-w-[60px] h-6 px-2 box-border rounded-full text-[12px] font-bold inline-flex items-center justify-center"
                       style={{ background: red ? "#FCE8E6" : "#FBF1DC", color: red ? "#B3261E" : "#8A5A00" }}
                     >
                       {left < 0 ? t("common.overdueDays", { n: -left }) : left === 0 ? t("common.today") : left === 1 ? t("common.tomorrow") : t("common.daysLeft", { n: left })}
                     </span>
                     <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                       <span className="text-[13px] font-medium truncate">{a.title}</span>
-                      <span className="text-[11.5px] text-muted truncate">{a.meta}</span>
+                      <span className="text-[12px] text-muted truncate">{a.meta}</span>
                     </div>
                   </Link>
                 );
@@ -293,12 +293,12 @@ export default function Dashboard() {
             {upcoming.map((e) => (
               <Link key={e.key} href={e.link ?? "/calendar"} className="flex gap-3 p-2.5 rounded-[16px] border border-line-soft items-center no-underline text-ink hover:bg-well">
                 <div className="w-11 h-12 rounded-[12px] bg-paper flex-none flex flex-col items-center justify-center">
-                  <span className="text-[10px] text-muted">{weekdayShort(e.date, lang)}</span>
+                  <span className="text-[12px] text-muted">{weekdayShort(e.date, lang)}</span>
                   <span className="text-[17px] font-semibold leading-tight">{Number(e.date.slice(8))}</span>
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-1">
                   <span className="text-[13px] font-medium truncate">{e.title}</span>
-                  <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
+                  <span className="flex items-center gap-1.5 text-[12px] text-muted">
                     <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: EVENT_COLORS[e.type].solid }} />
                     {t(`evt.${e.type}`)}
                     {e.time ? ` · ${e.time}` : ""}

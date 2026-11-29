@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
 import { Avatar, Button, DueLabel, cx } from "./ui";
 import { useActions } from "@/lib/actions";
@@ -13,6 +14,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 /** 任务评论：列表 + 输入框（管理员与项目成员可写） */
 export function CommentThread({ task }: { task: Task }) {
   const { t, lang, isAdmin, member } = useAuth();
+  const { toast } = useFeedback();
   const { updateTask } = useActions();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function CommentThread({ task }: { task: Task }) {
       setText("");
     } catch (e) {
       console.error(e);
-      alert(t("err.permission"));
+      toast(t("err.permission"));
     } finally {
       setBusy(false);
     }

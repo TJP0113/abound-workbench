@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { Button, Card, Icon } from "./ui";
 import { exportBackup, readBackup, restoreBackup } from "@/lib/backup";
 import { downloadFiles } from "@/lib/pdf";
@@ -9,6 +10,7 @@ import { formatDateTime } from "@/lib/dates";
 
 export function BackupCard() {
   const { t, lang, member } = useAuth();
+  const { confirm } = useFeedback();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -40,7 +42,7 @@ export function BackupCard() {
       return;
     }
     const when = formatDateTime(data.exportedAt, lang);
-    if (!confirm(t("backup.restoreConfirm", { time: when }))) return;
+    if (!(await confirm({ message: t("backup.restoreConfirm", { time: when }), danger: true }))) return;
     setBusy(true);
     try {
       const n = await restoreBackup(data, (d, total) => setMsg({ text: t("backup.restoring", { d, total }) }));

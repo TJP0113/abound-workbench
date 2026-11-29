@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { ProjectForm } from "@/components/ProjectForm";
@@ -21,6 +22,7 @@ import type { Project, ProjectService, Task } from "@/lib/types";
 
 function StageTrack({ project, svc, index }: { project: Project; svc: ProjectService; index: number }) {
   const { t, stage, member, isAdmin } = useAuth();
+  const { toast } = useFeedback();
   const { tasks } = useData();
   const { updateProject } = useActions();
   const canEdit = isAdmin || (!!member && project.memberEmails.includes(member.email));
@@ -28,7 +30,7 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
 
   const setCurrent = (n: number) => {
     const services = project.services.map((s, i) => (i === index ? { ...s, current: Math.max(0, Math.min(n, s.stages.length)) } : s));
-    updateProject(project.id, { services }, project).catch(() => alert(t("err.permission")));
+    updateProject(project.id, { services }, project).catch(() => toast(t("err.permission")));
   };
 
   return (
@@ -79,7 +81,7 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
                 >
                   {done ? "✓" : i + 1}
                 </span>
-                <span className={cx("text-[11px]", now ? "text-white/85" : "text-muted")}>
+                <span className={cx("text-[12px]", now ? "text-white/85" : "text-muted")}>
                   {t(done ? "proj.stageState.done" : now ? "proj.stageState.now" : "proj.stageState.todo")}
                 </span>
               </div>
@@ -179,6 +181,7 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
 export default function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { t, lang, isAdmin } = useAuth();
+  const { confirm } = useFeedback();
   const { projectById, tasks, events, memberName, trash } = useData();
   const { deleteProject, restoreProject } = useActions();
   const [duplicating, setDuplicating] = useState(false);
@@ -268,7 +271,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
                 className="w-10 h-10 rounded-full text-white flex items-center justify-center cursor-pointer hover:brightness-110"
                 style={{ background: "rgba(255,255,255,.18)" }}
                 onClick={async () => {
-                  if (!confirm(t("proj.deleteConfirm"))) return;
+                  if (!(await confirm({ title: project.name, message: t("proj.deleteConfirm"), confirmLabel: t("common.delete"), danger: true }))) return;
                   await deleteProject(project.id);
                   router.push("/projects");
                 }}

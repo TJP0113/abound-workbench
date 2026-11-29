@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
 import { Button, EmptyState, Modal } from "./ui";
 import { useActions } from "@/lib/actions";
@@ -11,6 +12,7 @@ const KEEP_DAYS = 30;
 
 export function TrashModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, lang } = useAuth();
+  const { confirm } = useFeedback();
   const { trash, memberName } = useData();
   const { restoreProject, purgeProject } = useActions();
   const [busy, setBusy] = useState<string | null>(null);
@@ -50,8 +52,8 @@ export function TrashModal({ open, onClose }: { open: boolean; onClose: () => vo
                   size="sm"
                   variant="danger"
                   disabled={busy === p.id}
-                  onClick={() => {
-                    if (!confirm(`${p.name}\n\n${t("trash.purgeConfirm")}`)) return;
+                  onClick={async () => {
+                    if (!(await confirm({ title: p.name, message: t("trash.purgeConfirm"), confirmLabel: t("trash.purge"), danger: true }))) return;
                     run(p.id, () => purgeProject(p.id));
                   }}
                 >

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { Button, Field, Modal, ServiceTag } from "./ui";
 import { useActions } from "@/lib/actions";
 import type { Task } from "@/lib/types";
@@ -9,6 +10,7 @@ import type { Task } from "@/lib/types";
 /** 按角色与状态显示的任务操作：开始 / 提交审核 / 批准 / 打回 */
 export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "md" }) {
   const { t, isAdmin, member, api } = useAuth();
+  const { toast } = useFeedback();
   const { setTaskStatus } = useActions();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
@@ -21,7 +23,7 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
       await setTaskStatus(task, s, n);
     } catch (e) {
       console.error(e);
-      alert(t("err.permission"));
+      toast(t("err.permission"));
     } finally {
       setBusy(false);
     }
@@ -33,7 +35,7 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
       await api("/api/routine/complete", { id: task.id });
     } catch (e) {
       console.error(e);
-      alert(t("err.permission"));
+      toast(t("err.permission"));
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { Button, Card, Field, cx } from "./ui";
 import { useActions } from "@/lib/actions";
 import { DEFAULT_SIZES, SHIPPING_OPTIONS } from "@/lib/services";
@@ -10,6 +11,7 @@ import type { OrderLine, Outsourcing, Project } from "@/lib/types";
 /** 制服定制：外包记录（厂商、印刷厂、送货安排、尺码数量表） */
 export function OutsourcingPanel({ project }: { project: Project }) {
   const { t } = useAuth();
+  const { toast } = useFeedback();
   const { updateProject } = useActions();
   const [o, setO] = useState<Outsourcing>(() => ({
     sizeColumns: DEFAULT_SIZES,
@@ -37,7 +39,7 @@ export function OutsourcingPanel({ project }: { project: Project }) {
       setSaved(true);
     } catch (e) {
       console.error(e);
-      alert(t("err.generic"));
+      toast(t("err.generic"));
     } finally {
       setBusy(false);
     }
