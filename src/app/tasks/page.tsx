@@ -7,7 +7,7 @@ import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { TaskForm } from "@/components/TaskForm";
 import { TaskActions, TaskKindTag } from "@/components/TaskBits";
-import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBar, TASK_STATUS_COLORS, cx } from "@/components/ui";
+import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBar, Segmented, TASK_STATUS_COLORS, cx } from "@/components/ui";
 import { useActions } from "@/lib/actions";
 import { taskTitle } from "@/lib/project-utils";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
@@ -276,27 +276,6 @@ function TasksInner() {
         sub={t("task.hint")}
         actions={
           <>
-            <label className="flex items-center gap-2 text-[13px] text-muted max-md:w-[calc(50%-4px)]">
-              <span className="max-md:sr-only">{t("task.typeFilter")}</span>
-              <select className="field md:!w-auto !rounded-full" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-                <option value="all">{t("common.all")}</option>
-                <option value="project">{t("task.kind.project")}</option>
-                <option value="routine">{t("task.kind.routine")}</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-[13px] text-muted max-md:w-[calc(50%-4px)]">
-              <span className="max-md:sr-only">{t("task.assigneeFilter")}</span>
-              <select className="field md:!w-auto !rounded-full" value={who} onChange={(e) => setWho(e.target.value)}>
-                <option value="all">{t("common.all")}</option>
-                <option value="mine">{t("common.mine")}</option>
-                {isAdmin &&
-                  active.map((m) => (
-                    <option key={m.email} value={m.email}>
-                      {m.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
             <TopBar />
             {isAdmin && (
               <>
@@ -313,6 +292,38 @@ function TasksInner() {
           </>
         }
       />
+
+      {/* 顶部筛选条：任务类型与负责人 */}
+      <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-wrap items-center gap-2">
+        <Segmented
+          label={t("task.typeFilter")}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "all", label: t("common.all") },
+            { value: "project", label: t("task.kind.project") },
+            { value: "routine", label: t("task.kind.routine") },
+          ]}
+        />
+        <span aria-hidden="true" className="hidden md:block w-px h-6 bg-line" />
+        <label className="flex items-center gap-2 text-[13px] text-muted max-md:flex-1 max-md:min-w-[160px]">
+          <span className="pl-2 md:pl-1 whitespace-nowrap">{t("task.assigneeFilter")}</span>
+          <select
+            className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[140px] !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+            value={who}
+            onChange={(e) => setWho(e.target.value)}
+          >
+            <option value="all">{t("common.all")}</option>
+            <option value="mine">{t("common.mine")}</option>
+            {isAdmin &&
+              active.map((m) => (
+                <option key={m.email} value={m.email}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      </section>
 
       {isAdmin && (
         <section aria-labelledby="load" className="bg-card rounded-[24px] px-5 py-4 flex flex-wrap items-center gap-x-7 gap-y-3">
