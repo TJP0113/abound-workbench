@@ -174,6 +174,7 @@ export function TaskForm({
       open={open}
       onClose={onClose}
       title={task ? (ro ? taskTitle(task, lang) : t("task.edit")) : t("task.new")}
+      side
       footer={
         <>
           {error && <span className="mr-auto self-center text-[13px] text-danger">{error}</span>}
