@@ -92,6 +92,15 @@ export interface Subtask {
   done: boolean;
 }
 
+/** 任务评论：存在任务文档的 comments 字段里 */
+export interface TaskComment {
+  id: string;
+  email: string;
+  name: string;
+  text: string;
+  at: number;
+}
+
 export interface Task {
   id: string;
   kind?: "project" | "routine"; // routine = 日常事务，不属于任何项目
@@ -110,6 +119,7 @@ export interface Task {
   subtasks: Subtask[];
   note?: string; // 备注
   reviewNote?: string; // 打回时的修改要点
+  comments?: TaskComment[]; // 评论（项目成员可添加）
   cycle?: string; // 社交媒体周期 YYYY-MM
   autoTitle?: { key: string; vars: Record<string, string | number> }; // 系统自动建立的任务，按界面语言显示
   createdAt?: number;

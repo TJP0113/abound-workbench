@@ -50,7 +50,9 @@ service cloud.firestore {
         || (isMember() && myEmail() in resource.data.assigneeEmails
             && onlyChanges(['status', 'subtasks', 'updatedAt'])
             && request.resource.data.status in ['todo', 'doing', 'review', 'revise']
-            && (request.resource.data.status == resource.data.status || request.resource.data.status in ['todo', 'doing', 'review']));
+            && (request.resource.data.status == resource.data.status || request.resource.data.status in ['todo', 'doing', 'review']))
+        // 项目成员可以添加评论（只能改 comments 与 updatedAt）
+        || (isMember() && myEmail() in resource.data.memberEmails && onlyChanges(['comments', 'updatedAt']));
     }
 
     // Order Form 与图片：管理员，或项目参与成员

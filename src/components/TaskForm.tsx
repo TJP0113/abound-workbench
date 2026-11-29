@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useData } from "./DataProvider";
-import { Button, Field, Modal, Segmented, cx } from "./ui";
+import { Avatar, Button, Field, Modal, Segmented, cx } from "./ui";
+import { CommentThread, TaskPersonPanel } from "./TaskPersonPanel";
 import { useActions } from "@/lib/actions";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
 import { taskTitle } from "@/lib/project-utils";
@@ -18,7 +19,7 @@ const STATUSES: TaskStatus[] = ["todo", "doing", "review", "revise", "done"];
 export function TaskForm({
   open,
   onClose,
-  task,
+  task: taskProp,
   projectId,
   routine,
 }: {
@@ -30,6 +31,8 @@ export function TaskForm({
 }) {
   const { t, lang, isAdmin, member } = useAuth();
   const { projects, members, tasks } = useData();
+  // 打开时的任务快照可能过期（如刚添加了评论），以实时数据为准
+  const task = taskProp ? tasks.find((x) => x.id === taskProp.id) ?? taskProp : undefined;
   const { createTask, updateTask, deleteTask } = useActions();
   const today = todayStr();
   const openProjects = projects.filter((p) => p.status !== "cancelled" && (p.status !== "done" || p.id === task?.projectId));
@@ -49,6 +52,7 @@ export function TaskForm({
     reviewNote: task?.reviewNote ?? "",
   }));
   const [draft, setDraft] = useState("");
+  const [person, setPerson] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const up = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
@@ -284,6 +288,18 @@ export function TaskForm({
                         up({ assigneeEmails: e.target.checked ? [...f.assigneeEmails, m.email] : f.assigneeEmails.filter((x) => x !== m.email) })
                       }
                     />
+                    <button
+                      type="button"
+                      aria-label={`${t("task.personTasks")}: ${m.name}`}
+                      title={t("task.personTasks")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPerson(m.email);
+                      }}
+                      className="rounded-full cursor-pointer hover:ring-2 hover:ring-accent/60 transition-shadow"
+                    >
+                      <Avatar name={m.name} email={m.email} size={22} />
+                    </button>
                     {m.name}
                     <span className={cx("text-[11px]", on ? "text-white/80" : n >= 7 ? "text-warn font-bold" : "text-faint")}>
                       {t("task.weekLoad", { n })}
@@ -375,6 +391,13 @@ export function TaskForm({
           {task.reviewNote}
         </div>
       )}
+      {task && ro && (
+        <section className="flex flex-col gap-2 pt-2">
+          <h3 className="m-0 text-[13px] font-medium text-ink-2">{t("task.comments")}</h3>
+          <CommentThread task={task} />
+        </section>
+      )}
+      {person && <TaskPersonPanel email={person} task={task} onClose={() => setPerson(null)} />}
     </Modal>
   );
 }
