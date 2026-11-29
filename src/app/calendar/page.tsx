@@ -167,7 +167,7 @@ export default function CalendarPage() {
           <div className="bg-card rounded-[22px] p-2">
             <div className="grid grid-cols-7">
               {weekdays.map((w) => (
-                <div key={w} className="py-1.5 text-center text-[11px] font-medium text-muted">
+                <div key={w} className="py-1.5 text-center text-[12px] font-medium text-muted">
                   {w.replace("周", "")}
                 </div>
               ))}
@@ -265,7 +265,7 @@ export default function CalendarPage() {
                     {list.length > 4 && (
                       <button
                         type="button"
-                        className="text-left text-[11px] text-muted px-1.5 cursor-pointer"
+                        className="text-left text-[12px] text-muted px-1.5 cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
                           setView("week");

@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import { DataProvider } from "@/components/DataProvider";
 import { AppShell } from "@/components/AppShell";
+import { FeedbackProvider } from "@/components/Feedback";
 
 export const metadata: Metadata = {
   title: "ABOUND CREATION 工作台",
@@ -27,9 +28,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <AuthProvider>
-          <DataProvider>
-            <AppShell>{children}</AppShell>
-          </DataProvider>
+          <FeedbackProvider>
+            <DataProvider>
+              <AppShell>{children}</AppShell>
+            </DataProvider>
+          </FeedbackProvider>
         </AuthProvider>
       </body>
     </html>

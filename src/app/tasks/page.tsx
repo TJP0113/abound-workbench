@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { TaskForm } from "@/components/TaskForm";
@@ -75,6 +76,7 @@ function TaskCard({ task, onOpen, bind, dim, ghost }: { task: Task; onOpen: () =
 /** 每栏底部的「+ 新增任务」：直接输入名称，按 Enter 连续添加（管理员） */
 function QuickAdd({ status }: { status: TaskStatus }) {
   const { t, member } = useAuth();
+  const { toast } = useFeedback();
   const { projects, members } = useData();
   const { createTask } = useActions();
   const [editing, setEditing] = useState(false);
@@ -139,7 +141,7 @@ function QuickAdd({ status }: { status: TaskStatus }) {
       setTitle("");
     } catch (e) {
       console.error(e);
-      alert(t("err.generic"));
+      toast(t("err.generic"));
     } finally {
       setBusy(false);
     }
@@ -194,6 +196,8 @@ function QuickAdd({ status }: { status: TaskStatus }) {
 
 function TasksInner() {
   const { t, lang, isAdmin, member, api } = useAuth();
+  const { toast } = useFeedback();
+  const [loadOpen, setLoadOpen] = useState(false); // 手机上「本周工作量」默认收起
   const { tasks, members } = useData();
   const { setTaskStatus } = useActions();
   const params = useSearchParams();
@@ -256,10 +260,10 @@ function TasksInner() {
     if (!canMove(tk, target)) return;
     if (tk.kind === "routine") {
       if (status === "done") {
-        await api("/api/routine/complete", { id: tk.id }).catch(() => alert(t("err.permission")));
+        await api("/api/routine/complete", { id: tk.id }).catch(() => toast(t("err.permission")));
         return;
       }
-      await setTaskStatus(tk, status).catch(() => alert(t("err.permission")));
+      await setTaskStatus(tk, status).catch(() => toast(t("err.permission")));
       return;
     }
     // 打回需要填写修改要点，打开表单处理
@@ -267,7 +271,7 @@ function TasksInner() {
       setForm({ task: tk });
       return;
     }
-    await setTaskStatus(tk, status).catch(() => alert(t("err.permission")));
+    await setTaskStatus(tk, status).catch(() => toast(t("err.permission")));
   };
 
   const { bind, view, swallowAfterDrag } = useBoardDrag<Task>(canMove, moveTask);
@@ -371,13 +375,31 @@ function TasksInner() {
       {isAdmin && (
         <section aria-labelledby="load" className="bg-card rounded-[24px] px-5 py-4 flex flex-wrap items-center gap-x-7 gap-y-3">
           <h2 id="load" className="m-0 text-[14px] font-bold max-md:w-full">
-            {t("task.workload")}
+            <span className="md:hidden">
+              <button
+                type="button"
+                aria-expanded={loadOpen}
+                onClick={() => setLoadOpen((o) => !o)}
+                className="w-full min-h-11 -my-2 flex items-center gap-2 text-left cursor-pointer"
+              >
+                {t("task.workload")}
+                {!loadOpen && (
+                  <span className="text-[12px] font-normal text-muted">
+                    {t("task.workloadSummary", { n: active.length, heavy: active.filter((m) => (load[m.email] || 0) >= 7).length })}
+                  </span>
+                )}
+                <span className={cx("ml-auto text-muted transition-transform", loadOpen && "rotate-180")}>
+                  <Icon name="chevron" size={16} />
+                </span>
+              </button>
+            </span>
+            <span className="max-md:hidden">{t("task.workload")}</span>
           </h2>
           {active.map((m) => {
             const n = load[m.email] || 0;
             const heavy = n >= 7;
             return (
-              <div key={m.email} className="flex items-center gap-2.5 max-md:w-full">
+              <div key={m.email} className={cx("flex items-center gap-2.5 max-md:w-full", !loadOpen && "max-md:hidden")}>
                 <Avatar name={m.name} email={m.email} />
                 <div className="flex flex-col gap-1 w-[120px] max-md:flex-1">
                   <div className="flex justify-between text-[12px]">
@@ -391,7 +413,7 @@ function TasksInner() {
               </div>
             );
           })}
-          <span className="text-[12px] text-faint ml-auto">{t("task.workloadHint")}</span>
+          <span className={cx("text-[12px] text-faint ml-auto", !loadOpen && "max-md:hidden")}>{t("task.workloadHint")}</span>
         </section>
       )}
 

@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useFeedback } from "@/components/Feedback";
 import { LangToggle, TopBar } from "@/components/AppShell";
 import { Avatar, Button, Card, Icon, PageHeader } from "@/components/ui";
 import { PushCard } from "@/components/PushCard";
@@ -18,7 +19,8 @@ const GCAL_MSG: Record<string, { zh: string; en: string; ok?: boolean }> = {
 };
 
 function SettingsInner() {
-  const { t, lang, isAdmin, member, api } = useAuth();
+  const { t, lang, isAdmin, member, api, signOut } = useAuth();
+  const { confirm } = useFeedback();
   const gcal = useGcalStatus();
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,7 @@ function SettingsInner() {
   };
 
   const disconnect = async () => {
-    if (!confirm(t("common.confirmDelete"))) return;
+    if (!(await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.confirm"), danger: true }))) return;
     setBusy(true);
     try {
       await api("/api/gcal/disconnect");
@@ -78,6 +80,10 @@ function SettingsInner() {
           <span className="text-[14px] text-ink-2">{t("set.lang")}</span>
           <LangToggle />
         </div>
+        <Button className="self-start" onClick={() => signOut()}>
+          <Icon name="logout" size={16} />
+          {t("nav.signOut")}
+        </Button>
       </Card>
 
       <PushCard />

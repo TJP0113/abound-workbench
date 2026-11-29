@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
 import { Button, Field, Modal, cx } from "./ui";
 import { useActions } from "@/lib/actions";
@@ -12,6 +13,7 @@ const TYPES: EventType[] = ["meeting", "internal", "delivery", "deadline"];
 
 export function EventForm({ open, onClose, event, date }: { open: boolean; onClose: () => void; event?: CalEvent; date?: string }) {
   const { t, isAdmin, member } = useAuth();
+  const { confirm } = useFeedback();
   const { members, projects } = useData();
   const { saveEvent, deleteEvent } = useActions();
   const canEdit = !event || isAdmin || event.createdBy === member?.email;
@@ -75,7 +77,7 @@ export function EventForm({ open, onClose, event, date }: { open: boolean; onClo
               variant="danger"
               className="mr-auto"
               onClick={async () => {
-                if (!confirm(t("common.confirmDelete"))) return;
+                if (!(await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.delete"), danger: true }))) return;
                 await deleteEvent(event.id);
                 onClose();
               }}

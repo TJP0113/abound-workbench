@@ -29,7 +29,7 @@ export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolea
     <div
       role="group"
       aria-label="Language / 界面语言"
-      className={cx("flex p-[3px] rounded-full box-border", compact ? "h-10" : "h-11", dark ? "bg-[#2C2926]" : "border border-line bg-white")}
+      className={cx("flex p-[3px] rounded-full box-border", "h-11", dark ? "bg-[#2C2926]" : "border border-line bg-white")}
     >
       {(["zh", "en"] as const).map((l) => (
         <button
@@ -39,7 +39,7 @@ export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolea
           onClick={() => setLang(l)}
           className={cx(
             "rounded-full font-semibold cursor-pointer",
-            compact ? "px-2.5 text-[12px]" : "px-3.5 text-[12.5px]",
+            compact ? "px-3 text-[12px]" : "px-3.5 text-[12.5px]",
             lang === l ? (dark ? "bg-white text-ink" : "bg-ink text-white") : dark ? "text-[#C9CAD0]" : "text-muted"
           )}
         >
@@ -77,7 +77,7 @@ function NotificationBell({ dark }: { dark?: boolean }) {
         onClick={() => setOpen((o) => !o)}
         className={cx(
           "relative rounded-full flex items-center justify-center cursor-pointer",
-          dark ? "w-10 h-10 bg-[#2C2926] text-white" : "w-11 h-11 border border-line bg-white text-ink"
+          dark ? "w-11 h-11 bg-[#2C2926] text-white" : "w-11 h-11 border border-line bg-white text-ink"
         )}
       >
         <Icon name="bell" />
@@ -122,7 +122,7 @@ function NotificationBell({ dark }: { dark?: boolean }) {
                 <span aria-hidden="true" className={cx("mt-1.5 w-2 h-2 rounded-full flex-none", n.read ? "bg-transparent" : "bg-brand")} />
                 <span className="flex flex-col gap-1">
                   <span className="text-[13px] leading-snug">{lang === "zh" ? n.text : n.textEn}</span>
-                  <span className="text-[11px] text-faint">{formatDateTime(n.createdAt, lang)}</span>
+                  <span className="text-[12px] text-faint">{formatDateTime(n.createdAt, lang)}</span>
                 </span>
               </button>
             ))}
@@ -138,6 +138,37 @@ export function TopBar() {
     <div className="hidden md:flex items-center gap-2.5">
       <LangToggle />
       <NotificationBell />
+    </div>
+  );
+}
+
+/** 资料载入中：灰色占位卡片，大致对应页面结构，避免载入完成时画面跳动 */
+function PageSkeleton({ label }: { label: string }) {
+  const bar = "rounded-full bg-[#E9E6E1]";
+  return (
+    <div role="status" aria-busy="true" aria-label={label} className="flex flex-col gap-4 md:gap-5 animate-shimmer">
+      <div className="flex flex-col gap-2.5 py-1">
+        <div className={cx(bar, "h-7 w-40")} />
+        <div className={cx(bar, "h-3.5 w-56 max-w-full")} />
+      </div>
+      <div className="grid gap-4 md:gap-5 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="bg-card rounded-[24px] p-5 flex flex-col gap-4">
+            <div className={cx(bar, "h-4 w-28")} />
+            <div className={cx(bar, "h-3 w-full")} />
+            <div className={cx(bar, "h-3 w-4/5")} />
+            <div className={cx(bar, "h-3 w-3/5")} />
+            <div className={cx(bar, "h-10 w-full mt-2")} />
+          </div>
+        ))}
+      </div>
+      <div className="bg-card rounded-[24px] p-5 flex flex-col gap-4">
+        <div className={cx(bar, "h-4 w-32")} />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={cx(bar, "h-3", i % 2 ? "w-2/3" : "w-full")} />
+        ))}
+      </div>
+      <span className="sr-only">{label}</span>
     </div>
   );
 }
@@ -193,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="px-3 flex flex-col gap-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[32px] w-auto self-start" />
-            <div className="text-[11.5px] text-[#A39D95]">{t("app.sub")}</div>
+            <div className="text-[12px] text-[#A39D95]">{t("app.sub")}</div>
           </div>
           <div className="flex flex-col gap-0.5 p-2 rounded-[24px] bg-nav-card">
             {items.map((n) => {
@@ -221,7 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="bg-white rounded-[22px] p-4 flex flex-col gap-3">
               <div className="flex flex-col gap-1">
                 <span className="text-[13px] font-semibold text-ink">{t("backup.title")}</span>
-                <span className="text-[11.5px] leading-snug text-muted">
+                <span className="text-[12px] leading-snug text-muted">
                   {lastBackup ? t("backup.last", { time: formatDateTime(lastBackup, lang) }) : t("backup.never")}
                 </span>
               </div>
@@ -234,7 +265,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Avatar name={member.name} email={member.email} size={40} />
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="text-[13.5px] text-white font-medium truncate">{member.name}</span>
-              <span className="text-[11.5px] text-[#A39D95]">{t(`role.${member.role}`)}</span>
+              <span className="text-[12px] text-[#A39D95]">{t(`role.${member.role}`)}</span>
             </div>
             <button
               type="button"
@@ -254,12 +285,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[24px] w-auto mr-auto" />
             <LangToggle dark compact />
             <NotificationBell dark />
-            <button type="button" onClick={() => signOut()} aria-label={t("nav.signOut")} className="w-10 h-10 rounded-full flex items-center justify-center text-[#C9C4BD] cursor-pointer">
-              <Icon name="logout" size={18} />
-            </button>
           </div>
           <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
-            {loaded ? children : <div className="text-[14px] text-muted py-10">{t("common.loading")}</div>}
+            {loaded ? children : <PageSkeleton label={t("common.loading")} />}
           </main>
         </div>
       </div>
@@ -277,7 +305,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={n.href}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "min-h-[50px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 no-underline text-[10.5px] font-medium",
+                "min-h-[50px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 no-underline text-[12px] font-medium",
                 active ? "bg-brand text-white" : "text-[#A39D95] hover:text-white"
               )}
             >

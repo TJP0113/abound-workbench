@@ -104,7 +104,7 @@ export function ProgressBar({ pct, color }: { pct: number; color?: string }) {
 /** 状态标签：白底细框 + 彩色小圆点 */
 export function StatusDot({ children, dot }: { children: ReactNode; dot: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border border-[#ECE9E4] bg-white text-[11.5px] font-medium whitespace-nowrap text-ink">
+    <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border border-[#ECE9E4] bg-white text-[12px] font-medium whitespace-nowrap text-ink">
       <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: dot }} />
       {children}
     </span>
@@ -295,6 +295,13 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.5v.01" />
+    </>
+  ),
+  chevron: <path d="M6 9l6 6 6-6" />,
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; size?: number }) {
@@ -335,7 +342,7 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer",
+            "min-h-[40px] md:min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer",
             o.value === value ? "bg-white text-ink font-semibold shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "text-[#57524C]"
           )}
         >

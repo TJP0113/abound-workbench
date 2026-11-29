@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { Button, Card, EmptyState, Icon, Modal, Pill, Segmented } from "./ui";
 import { OrderFormEditor } from "./OrderFormEditor";
 import { OrderFormSheet } from "./OrderFormSheet";
@@ -18,6 +19,7 @@ const fileName = (f: OrderForm) => ["ORDER FORM", f.company, f.jobName || f.titl
 /** 项目页：Order Form 列表（制服 / 周边），可新建多张、编辑、复制、下载 PDF（合并或分开） */
 export function OrderFormsPanel({ project }: { project: Project }) {
   const { t, lang } = useAuth();
+  const { confirm, toast } = useFeedback();
   const forms = useOrderForms(project.id);
   const [editing, setEditing] = useState<{ form?: OrderForm; initial?: Omit<OrderForm, "id"> } | null>(null);
   const [exporting, setExporting] = useState<{ list: OrderForm[]; combine: boolean; share?: boolean } | null>(null);
@@ -79,12 +81,12 @@ export function OrderFormsPanel({ project }: { project: Project }) {
             if (r === "blocked") setPendingShare(files);
             else if (r === "unsupported") {
               await downloadFiles(files);
-              alert(t("share.unsupported"));
+              toast(t("share.unsupported"), "info");
             }
           }
         } catch (e) {
           console.error(e);
-          alert(t("err.generic"));
+          toast(t("err.generic"));
         }
       }
       if (alive) setExporting(null);
@@ -92,7 +94,7 @@ export function OrderFormsPanel({ project }: { project: Project }) {
     return () => {
       alive = false;
     };
-  }, [exporting, t, project.client, project.name]);
+  }, [exporting, t, toast, project.client, project.name]);
 
   const duplicate = async (f: OrderForm) => {
     setBusyId(f.id);
@@ -111,7 +113,7 @@ export function OrderFormsPanel({ project }: { project: Project }) {
       });
     } catch (e) {
       console.error(e);
-      alert(t("err.generic"));
+      toast(t("err.generic"));
     } finally {
       setBusyId(null);
     }
@@ -210,7 +212,7 @@ export function OrderFormsPanel({ project }: { project: Project }) {
                 variant="danger"
                 aria-label={t("common.delete")}
                 onClick={async () => {
-                  if (confirm(t("common.confirmDelete"))) await deleteOrderForm(f);
+                  if (await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.delete"), danger: true })) await deleteOrderForm(f);
                 }}
               >
                 <Icon name="trash" size={14} />
@@ -251,7 +253,7 @@ export function OrderFormsPanel({ project }: { project: Project }) {
                 onClick={async () => {
                   const files = pendingShare;
                   setPendingShare(null);
-                  await shareFiles(files, files[0]?.name || "ORDER FORM").catch(() => alert(t("err.generic")));
+                  await shareFiles(files, files[0]?.name || "ORDER FORM").catch(() => toast(t("err.generic")));
                 }}
               >
                 <Icon name="share" size={16} />

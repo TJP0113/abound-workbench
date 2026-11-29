@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
 import { Avatar, Button, Field, Modal, Segmented, cx } from "./ui";
 import { CommentThread, TaskPersonView } from "./TaskPersonPanel";
@@ -30,6 +31,7 @@ export function TaskForm({
   routine?: boolean; // 默认建立日常事务
 }) {
   const { t, lang, isAdmin, member } = useAuth();
+  const { confirm } = useFeedback();
   const { projects, members, tasks } = useData();
   // 打开时的任务快照可能过期（如刚添加了评论），以实时数据为准
   const task = taskProp ? tasks.find((x) => x.id === taskProp.id) ?? taskProp : undefined;
@@ -162,7 +164,7 @@ export function TaskForm({
   };
 
   const remove = async () => {
-    if (!task || !confirm(t("common.confirmDelete"))) return;
+    if (!task || !(await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.delete"), danger: true }))) return;
     await deleteTask(task.id);
     onClose();
   };
@@ -309,7 +311,7 @@ export function TaskForm({
                       <Avatar name={m.name} email={m.email} size={22} />
                     </button>
                     {m.name}
-                    <span className={cx("text-[11px]", on ? "text-white/80" : n >= 7 ? "text-warn font-bold" : "text-faint")}>
+                    <span className={cx("text-[12px]", on ? "text-white/80" : n >= 7 ? "text-warn font-bold" : "text-faint")}>
                       {t("task.weekLoad", { n })}
                     </span>
                   </label>

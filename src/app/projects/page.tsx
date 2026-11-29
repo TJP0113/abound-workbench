@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { ProjectForm } from "@/components/ProjectForm";
@@ -35,13 +36,14 @@ const LIST_COLS = "minmax(170px,2fr) minmax(120px,1.3fr) minmax(110px,1.2fr) 150
 
 function ListView({ projects }: { projects: Project[] }) {
   const { t, stage, isAdmin } = useAuth();
+  const { confirm } = useFeedback();
   const { tasks, memberName } = useData();
   const { deleteProject } = useActions();
   const [openId, setOpenId] = useState<string | null>(null);
   if (!projects.length) return <EmptyState>{t("proj.empty")}</EmptyState>;
 
   const remove = async (p: Project) => {
-    if (!confirm(`${p.name}\n\n${t("proj.deleteConfirm")}`)) return setOpenId(null);
+    if (!(await confirm({ title: p.name, message: t("proj.deleteConfirm"), confirmLabel: t("common.delete"), danger: true }))) return setOpenId(null);
     setOpenId(null);
     await deleteProject(p.id);
   };
