@@ -162,6 +162,7 @@ export function Modal({
   children,
   footer,
   wide,
+  side,
 }: {
   open: boolean;
   onClose: () => void;
@@ -169,6 +170,7 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  side?: boolean; // 从右侧滑出的面板
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -186,12 +188,14 @@ export function Modal({
         onClose();
       }}
       className={cx(
-        "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)]",
-        wide ? "max-w-[860px]" : "max-w-[560px]"
+        side
+          ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 animate-drawer-in"
+          : "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)]",
+        !side && (wide ? "max-w-[860px]" : "max-w-[560px]")
       )}
     >
       {open && (
-        <div className="flex flex-col max-h-[calc(100vh-48px)]">
+        <div className={cx("flex flex-col", side ? "h-full" : "max-h-[calc(100vh-48px)]")}>
           <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
             <h2 className="m-0 text-[18px] font-bold">{title}</h2>
             <button
@@ -203,7 +207,7 @@ export function Modal({
               <Icon name="x" />
             </button>
           </div>
-          <div className="px-6 pb-4 overflow-y-auto flex flex-col gap-4">{children}</div>
+          <div className={cx("px-6 pb-4 overflow-y-auto flex flex-col gap-4", side && "flex-1 min-h-0")}>{children}</div>
           {footer && <div className="px-6 py-4 border-t border-line-soft flex flex-wrap justify-end gap-2">{footer}</div>}
         </div>
       )}
