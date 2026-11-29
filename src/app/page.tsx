@@ -177,7 +177,7 @@ export default function Dashboard() {
         </div>
 
         {/* 第二栏：优先处理 */}
-        <Card className="max-md:order-2 !p-0 flex flex-col overflow-hidden min-w-0 lg:row-span-2 xl:row-span-1">
+        <Card className="@container max-md:order-2 !p-0 flex flex-col overflow-hidden min-w-0 lg:row-span-2 xl:row-span-1">
           <div className="flex flex-wrap justify-between items-start gap-3 px-5 pt-5 pb-3.5">
             <div className="flex flex-col gap-0.5">
               <h2 className="m-0 text-[15px] font-semibold">{t("dash.myTasks")}</h2>
@@ -193,7 +193,7 @@ export default function Dashboard() {
               ]}
             />
           </div>
-          <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-3 px-5 py-2 border-y border-line-soft text-[11.5px] text-muted">
+          <div className="hidden @2xl:grid grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-3 px-5 py-2 border-y border-line-soft text-[11.5px] text-muted">
             <span>{t("task.title")}</span>
             <span>{t("task.due")}</span>
             <span>{t("proj.status")}</span>
@@ -201,21 +201,24 @@ export default function Dashboard() {
           </div>
           {shown.length === 0 && <EmptyState>{t("dash.noTasks")}</EmptyState>}
           {shown.slice(0, 12).map((x) => (
-            <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-x-3 gap-y-1.5 items-center px-5 py-3 border-b border-[#F5F3F0]">
+            <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-x-3 gap-y-2 items-center px-5 py-3 border-b border-[#F5F3F0]">
               <div className="min-w-0 flex flex-col gap-1">
                 <button type="button" onClick={() => setOpen(x)} className="text-left text-[13.5px] font-medium cursor-pointer truncate">
                   {taskTitle(x, lang)}
                 </button>
                 <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
                   <TaskKindTag task={x} />
-                  {x.projectName && <span className="truncate">{x.projectName}</span>}
+                  <span className="@2xl:hidden">
+                    <StatusDot dot={TASK_STATUS_COLORS[x.status][2]}>{taskStatusLabel(x.status)}</StatusDot>
+                  </span>
+                  {x.projectName && <span className="truncate min-w-0">{x.projectName}</span>}
                 </div>
               </div>
-              <DueLabel date={x.due} className="text-[12px]" />
-              <span className="hidden sm:block">
+              <DueLabel date={x.due} className="text-[12px] whitespace-nowrap self-start @2xl:self-center" />
+              <span className="hidden @2xl:block">
                 <StatusDot dot={TASK_STATUS_COLORS[x.status][2]}>{taskStatusLabel(x.status)}</StatusDot>
               </span>
-              <div className="col-span-full sm:col-span-1 w-full max-w-[200px] sm:max-w-none sm:justify-self-end empty:hidden">
+              <div className="col-span-full @2xl:col-span-1 w-full max-w-[260px] @2xl:max-w-none @2xl:justify-self-end empty:hidden">
                 <TaskActions task={x} />
               </div>
             </div>
