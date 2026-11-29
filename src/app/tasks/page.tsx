@@ -369,7 +369,7 @@ function TasksInner() {
       </div>
 
       <div className="md:overflow-x-auto pb-2">
-        <div className="flex flex-col md:grid gap-3 md:min-w-[1080px] md:[grid-template-columns:repeat(5,minmax(210px,1fr))]">
+        <div className="flex flex-col md:grid gap-3 md:min-w-[1048px] md:[grid-template-columns:repeat(5,minmax(200px,1fr))]">
           {COLUMNS.map((col) => {
             let list = filtered.filter((x) => x.status === col).sort((a, b) => a.due.localeCompare(b.due));
             const total = list.length;

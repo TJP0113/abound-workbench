@@ -31,7 +31,7 @@ import type { Project, ProjectStatus, ServiceType, UniformVariant } from "@/lib/
 type View = "list" | "board" | "timeline";
 const STATUS_FILTERS: (ProjectStatus | "all" | "open")[] = ["open", "active", "waiting", "paused", "done", "cancelled", "all"];
 
-const LIST_COLS = "minmax(180px,2fr) minmax(130px,1.3fr) minmax(120px,1.2fr) 160px minmax(100px,1fr) minmax(90px,.9fr) 110px";
+const LIST_COLS = "minmax(170px,2fr) minmax(120px,1.3fr) minmax(110px,1.2fr) 150px minmax(84px,.8fr) minmax(128px,1fr) 128px";
 
 function ListView({ projects }: { projects: Project[] }) {
   const { t, stage, isAdmin } = useAuth();
