@@ -81,7 +81,7 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
   return (
     <>
       {buttons.length > 0 && (
-        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className="flex gap-2" data-no-drag onClick={(e) => e.stopPropagation()}>
           {buttons}
         </div>
       )}
