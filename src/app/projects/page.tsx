@@ -358,66 +358,83 @@ export default function ProjectsPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3.5">
-        <div role="group" aria-label={t("proj.services")} className="flex md:flex-wrap gap-2 max-md:overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-1 [scrollbar-width:none] [&>*]:flex-none">
-          <button
-            type="button"
-            aria-pressed={svc === "all"}
-            onClick={() => setSvc("all")}
-            className={cx(
-              "h-9 px-4 rounded-full text-[13px] font-medium border cursor-pointer",
-              svc === "all" ? "bg-brand text-white border-transparent shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "bg-white border-line text-ink-2"
-            )}
-          >
-            {t("common.all")} {projects.length}
-          </button>
-          {SERVICE_TYPES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={svc === s}
-              onClick={() => setSvc(s)}
-              className={cx(
-                "h-9 px-4 rounded-full text-[13px] font-medium border cursor-pointer flex items-center gap-2",
-                svc === s ? "bg-brand text-white border-transparent shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "bg-white border-line text-ink-2"
-              )}
-            >
-              <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", svc === s && "ring-2 ring-white")} style={{ background: SERVICE_COLORS[s][1] }} />
-              {t(`svc.${s}`)} {counts[s] || 0}
-            </button>
-          ))}
+      {/* 顶部工具栏：第一条为服务类型，第二条为搜索、状态、视图与回收站 */}
+      <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
+        <div role="group" aria-label={t("proj.services")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none">
+          {(["all", ...SERVICE_TYPES] as const).map((s) => {
+            const on = svc === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setSvc(s)}
+                className={cx(
+                  "h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
+                  on ? "bg-brand text-white shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "text-ink-2 hover:bg-well"
+                )}
+              >
+                {s !== "all" && (
+                  <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: SERVICE_COLORS[s][1] }} />
+                )}
+                {s === "all" ? t("common.all") : t(`svc.${s}`)}
+                <span className={cx("text-[12px]", on ? "text-white/80" : "text-faint")}>{s === "all" ? projects.length : counts[s] || 0}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input className="field !w-full md:!w-[200px] !rounded-full !px-4" type="search" placeholder={t("common.search")} aria-label={t("common.search")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <label className="flex items-center gap-2 text-[13px] text-muted">
-            {t("proj.status")}
-            <select className="field !w-auto !rounded-full !px-4" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+        <div aria-hidden="true" className="h-px bg-line-soft mx-2 my-1.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative flex items-center max-md:order-1 max-md:flex-1 max-md:min-w-0">
+            <span className="sr-only">{t("common.search")}</span>
+            <span aria-hidden="true" className="absolute left-3.5 text-faint pointer-events-none">
+              <Icon name="search" size={16} />
+            </span>
+            <input
+              className="field !min-h-9 !h-9 !w-full md:!w-[220px] !rounded-full !pl-10 !pr-4 !bg-well !border-transparent"
+              type="search"
+              placeholder={t("common.search")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          {/* 手机：搜索与回收站一行，状态与视图一行 */}
+          <div aria-hidden="true" className="basis-full h-0 md:hidden max-md:order-3" />
+          <label className="flex items-center max-md:order-4 max-md:flex-1 max-md:min-w-0">
+            <span className="sr-only">{t("proj.status")}</span>
+            <select
+              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+            >
               {STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>
-                  {s === "all" ? t("common.all") : s === "open" ? `${t("status.active")} / ${t("status.waiting")} / ${t("status.paused")}` : t(`status.${s}`)}
+                  {s === "all" ? `${t("proj.status")}：${t("common.all")}` : s === "open" ? t("proj.statusOpen") : t(`status.${s}`)}
                 </option>
               ))}
             </select>
           </label>
-          <Segmented
-            label="View"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "list", label: t("proj.list") },
-              { value: "board", label: t("proj.board") },
-              { value: "timeline", label: t("proj.timeline") },
-            ]}
-          />
+          <div className="max-md:order-5 md:ml-auto">
+            <Segmented
+              label={t("proj.viewLabel")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "list", label: t("proj.list") },
+                { value: "board", label: t("proj.board") },
+                { value: "timeline", label: t("proj.timeline") },
+              ]}
+            />
+          </div>
           {isAdmin && (
-            <Button onClick={() => setTrashOpen(true)}>
-              <Icon name="trash" size={16} />
-              {t("trash.title")}
-              {trash.length > 0 && ` ${trash.length}`}
-            </Button>
+              <Button size="sm" variant="ghost" onClick={() => setTrashOpen(true)} aria-label={t("trash.title")} title={t("trash.title")} className="!min-h-9 max-md:order-2 max-md:!px-2.5">
+                <Icon name="trash" size={16} />
+                <span className="max-lg:sr-only">{t("trash.title")}</span>
+                {trash.length > 0 && <span className="min-w-[20px] h-5 px-1 rounded-full bg-accent-soft text-accent-dark text-[11px] font-semibold flex items-center justify-center">{trash.length}</span>}
+              </Button>
           )}
         </div>
-      </div>
+      </section>
 
       {view === "list" && <ListView projects={filtered} />}
       {view === "board" && <BoardView projects={filtered} />}
