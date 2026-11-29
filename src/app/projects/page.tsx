@@ -360,7 +360,7 @@ export default function ProjectsPage() {
 
       {/* 顶部工具栏：第一条为服务类型，第二条为搜索、状态、视图与回收站 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("proj.services")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none">
+        <div role="group" aria-label={t("proj.services")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
           {(["all", ...SERVICE_TYPES] as const).map((s) => {
             const on = svc === s;
             return (

@@ -7,7 +7,7 @@ import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { TaskForm } from "@/components/TaskForm";
 import { TaskActions, TaskKindTag } from "@/components/TaskBits";
-import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBar, Segmented, TASK_STATUS_COLORS, cx } from "@/components/ui";
+import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBar, TASK_STATUS_COLORS, cx } from "@/components/ui";
 import { useActions } from "@/lib/actions";
 import { taskTitle } from "@/lib/project-utils";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
@@ -193,7 +193,7 @@ function QuickAdd({ status }: { status: TaskStatus }) {
 }
 
 function TasksInner() {
-  const { t, isAdmin, member, api } = useAuth();
+  const { t, lang, isAdmin, member, api } = useAuth();
   const { tasks, members } = useData();
   const { setTaskStatus } = useActions();
   const params = useSearchParams();
@@ -202,6 +202,7 @@ function TasksInner() {
   const [form, setForm] = useState<{ task?: Task; routine?: boolean } | null>(null);
   const [mobileCol, setMobileCol] = useState<Task["status"]>("todo");
   const [kind, setKind] = useState<"all" | "project" | "routine">("all");
+  const [q, setQ] = useState("");
   const [showAllDone, setShowAllDone] = useState(false);
   const today = todayStr();
 
@@ -213,12 +214,22 @@ function TasksInner() {
     if (tk) setForm({ task: tk });
   }, [params, tasks]);
 
-  const filtered = tasks.filter((x) => {
-    if (kind === "routine" && x.kind !== "routine") return false;
-    if (kind === "project" && x.kind === "routine") return false;
+  // 先按负责人与搜索筛选（用于类型数量），再按类型
+  const byWho = tasks.filter((x) => {
+    if (q && !`${taskTitle(x, lang)} ${x.projectName}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (who === "all") return true;
     if (who === "mine") return !!member && x.assigneeEmails.includes(member.email);
     return x.assigneeEmails.includes(who);
+  });
+  const kindCount = {
+    all: byWho.length,
+    project: byWho.filter((x) => x.kind !== "routine").length,
+    routine: byWho.filter((x) => x.kind === "routine").length,
+  };
+  const filtered = byWho.filter((x) => {
+    if (kind === "routine" && x.kind !== "routine") return false;
+    if (kind === "project" && x.kind === "routine") return false;
+    return true;
   });
 
   const load = useMemo(() => {
@@ -293,36 +304,68 @@ function TasksInner() {
         }
       />
 
-      {/* 顶部筛选条：任务类型与负责人 */}
-      <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-wrap items-center gap-2">
-        <Segmented
-          label={t("task.typeFilter")}
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: "all", label: t("common.all") },
-            { value: "project", label: t("task.kind.project") },
-            { value: "routine", label: t("task.kind.routine") },
-          ]}
-        />
-        <span aria-hidden="true" className="hidden md:block w-px h-6 bg-line" />
-        <label className="flex items-center gap-2 text-[13px] text-muted max-md:flex-1 max-md:min-w-[160px]">
-          <span className="pl-2 md:pl-1 whitespace-nowrap">{t("task.assigneeFilter")}</span>
-          <select
-            className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[140px] !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
-            value={who}
-            onChange={(e) => setWho(e.target.value)}
-          >
-            <option value="all">{t("common.all")}</option>
-            <option value="mine">{t("common.mine")}</option>
-            {isAdmin &&
-              active.map((m) => (
-                <option key={m.email} value={m.email}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
-        </label>
+      {/* 顶部筛选条（与项目页同款）：第一条为任务类型，第二条为搜索与负责人 */}
+      <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
+        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+          {(
+            [
+              ["all", t("common.all"), null],
+              ["project", t("task.kind.project"), "#2D45C8"],
+              ["routine", t("task.kind.routine"), "#6E6962"],
+            ] as const
+          ).map(([k, label, dot]) => {
+            const on = kind === k;
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setKind(k)}
+                className={cx(
+                  "h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
+                  on ? "bg-brand text-white shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "text-ink-2 hover:bg-well"
+                )}
+              >
+                {dot && <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: dot }} />}
+                {label}
+                <span className={cx("text-[12px]", on ? "text-white/80" : "text-faint")}>{kindCount[k]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div aria-hidden="true" className="h-px bg-line-soft mx-2 my-1.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative flex items-center max-md:flex-1 max-md:min-w-0">
+            <span className="sr-only">{t("common.search")}</span>
+            <span aria-hidden="true" className="absolute left-3.5 text-faint pointer-events-none">
+              <Icon name="search" size={16} />
+            </span>
+            <input
+              className="field !min-h-9 !h-9 !w-full md:!w-[220px] !rounded-full !pl-10 !pr-4 !bg-well !border-transparent"
+              type="search"
+              placeholder={t("common.search")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <label className="flex items-center max-md:w-[44%]">
+            <span className="sr-only">{t("task.assigneeFilter")}</span>
+            <select
+              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[160px] !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+            >
+              <option value="all">{`${t("task.assigneeFilter")}：${t("common.all")}`}</option>
+              <option value="mine">{t("common.mine")}</option>
+              {isAdmin &&
+                active.map((m) => (
+                  <option key={m.email} value={m.email}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
       </section>
 
       {isAdmin && (
