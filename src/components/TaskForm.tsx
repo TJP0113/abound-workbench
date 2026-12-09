@@ -335,13 +335,17 @@ export function TaskForm({
           <div key={i} className="flex items-center gap-2">
             <input
               type="checkbox"
-              className="w-5 h-5 accent-[#EC1C24]"
+              className="w-5 h-5 accent-[#EC1C24] check-pop"
               checked={s.done}
               disabled={ro && !isAssignee}
               aria-label={s.text}
               onChange={(e) => up({ subtasks: f.subtasks.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) })}
             />
-            <span className={cx("flex-1 text-[14px]", s.done && "line-through text-muted")}>{s.text}</span>
+            <span className="flex-1 text-[14px]">
+              <span className={cx("strike", s.done && "text-muted")} data-on={s.done}>
+                {s.text}
+              </span>
+            </span>
             {canEditAll && (
               <button
                 type="button"

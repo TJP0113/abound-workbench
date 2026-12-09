@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { playModalExit, useIndicator } from "@/lib/motion";
 import { SERVICE_COLORS } from "@/lib/services";
 import type { ServiceType } from "@/lib/types";
 import { dueTone, daysBetween, formatDate, todayStr } from "@/lib/dates";
@@ -19,7 +20,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: "sm" | "md" }) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[filter,background-color] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap";
+    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[filter,background-color,transform] duration-150 active:scale-[.97] disabled:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap";
   const sizes = { sm: "min-h-[36px] px-3.5 text-[12.5px]", md: "min-h-[44px] px-5 text-[14px]" };
   const variants: Record<BtnVariant, string> = {
     primary: "bg-brand text-white shadow-[0_6px_14px_rgba(236,28,36,.22)] hover:brightness-95",
@@ -96,7 +97,7 @@ export function ProgressBar({ pct, color }: { pct: number; color?: string }) {
   const w = Math.max(0, Math.min(100, pct));
   return (
     <div className="h-1.5 rounded-full bg-[#EFECE8] overflow-hidden" role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cx("h-full rounded-full", !color && "bg-brand")} style={{ width: `${w > 0 ? Math.max(w, 2) : 0}%`, background: color }} />
+      <div className={cx("h-full rounded-full transition-[width] duration-500 ease-out", !color && "bg-brand")} style={{ width: `${w > 0 ? Math.max(w, 2) : 0}%`, background: color }} />
     </div>
   );
 }
@@ -173,12 +174,23 @@ export function Modal({
   side?: boolean; // 从右侧滑出的面板
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const kind = side ? "side" : "center";
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+    if (!open && d.open) {
+      playModalExit(d, kind);
+      d.close();
+    }
+  }, [open, kind]);
+  // 父层直接卸载弹窗时（最常见的关闭方式），也播放退场动画
+  useLayoutEffect(() => {
+    const d = ref.current;
+    return () => {
+      if (d) playModalExit(d, kind);
+    };
+  }, [kind]);
   return (
     <dialog
       ref={ref}
@@ -190,7 +202,7 @@ export function Modal({
       className={cx(
         side
           ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 animate-drawer-in"
-          : "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)]",
+          : "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)] animate-pop-in",
         !side && (wide ? "max-w-[860px]" : "max-w-[560px]")
       )}
     >
@@ -333,17 +345,21 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  const ind = useIndicator(value);
   return (
-    <div role="group" aria-label={label} className="flex gap-1 p-[3px] rounded-full bg-[#E9E6E1]">
+    <div ref={ind.ref} role="group" aria-label={label} className="relative flex gap-1 p-[3px] rounded-full bg-[#E9E6E1]">
+      {ind.show && <span aria-hidden="true" className="rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.1)]" style={ind.style} />}
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
+          data-active={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "min-h-[40px] md:min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer",
-            o.value === value ? "bg-white text-ink font-semibold shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "text-[#57524C]"
+            "relative min-h-[40px] md:min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer transition-colors duration-200",
+            o.value === value ? "text-ink font-semibold" : "text-[#57524C]",
+            o.value === value && !ind.show && "bg-white shadow-[0_1px_3px_rgba(0,0,0,.1)]"
           )}
         >
           {o.label}

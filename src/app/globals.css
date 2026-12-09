@@ -157,10 +157,122 @@ select.field {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  dialog::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ===== 动效补充：跟随操作的过渡 ===== */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@utility animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+@utility animate-dropdown-in {
+  animation: dropdown-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@utility animate-slide-from-right {
+  animation: slide-from-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@utility animate-slide-from-left {
+  animation: slide-from-left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@utility animate-rise-in {
+  animation: rise-in 0.22s ease-out;
+}
+
+/* 弹窗背景淡入 */
+dialog::backdrop {
+  animation: fade-in 0.2s ease-out;
+}
+
+/* 关闭时留下的「残影」：弹窗卸载后用它播放退场动画 */
+.modal-ghost-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  animation: fade-out 0.2s ease-in forwards;
+}
+.modal-ghost {
+  position: fixed;
+  z-index: 2147483001;
+  margin: 0 !important;
+  pointer-events: none;
+  overflow: hidden;
+}
+.modal-ghost[data-kind="side"] {
+  animation: drawer-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.modal-ghost[data-kind="center"] {
+  animation: pop-out 0.16s ease-in forwards;
+}
+
+/* 子任务勾选：勾号弹一下，划线由左往右 */
+.check-pop:checked {
+  animation: check-pop 0.22s ease-out;
+}
+@keyframes check-pop {
+  50% {
+    transform: scale(1.18);
+  }
+}
+.strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0% 1px;
+  transition:
+    background-size 0.28s ease-out,
+    color 0.2s;
+}
+.strike[data-on="true"] {
+  background-size: 100% 1px;
 }

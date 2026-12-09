@@ -26,6 +26,7 @@ import {
 import { SERVICE_COLORS, SERVICE_TYPES, defaultStages } from "@/lib/services";
 import { currentStage, projectProgress, socialCycleProgress } from "@/lib/project-utils";
 import { addDays, daysBetween, formatDate, parseDate, todayStr } from "@/lib/dates";
+import { useIndicator } from "@/lib/motion";
 import { useActions } from "@/lib/actions";
 import type { Project, ProjectStatus, ServiceType, UniformVariant } from "@/lib/types";
 
@@ -40,12 +41,15 @@ function ListView({ projects }: { projects: Project[] }) {
   const { tasks, memberName } = useData();
   const { deleteProject } = useActions();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
   if (!projects.length) return <EmptyState>{t("proj.empty")}</EmptyState>;
 
   const remove = async (p: Project) => {
     if (!(await confirm({ title: p.name, message: t("proj.deleteConfirm"), confirmLabel: t("common.delete"), danger: true }))) return setOpenId(null);
     setOpenId(null);
-    await deleteProject(p.id);
+    setLeavingId(p.id);
+    await new Promise((r) => setTimeout(r, 220));
+    await deleteProject(p.id).catch(() => setLeavingId(null));
   };
 
   return (
@@ -95,6 +99,7 @@ function ListView({ projects }: { projects: Project[] }) {
             open={openId === p.id}
             onOpenChange={(o) => setOpenId(o ? p.id : null)}
             onDelete={() => remove(p)}
+            leaving={leavingId === p.id}
             deleteLabel={t("common.delete")}
             className="border-b border-[#F0F0EC] last:border-b-0"
           >
@@ -321,6 +326,7 @@ export default function ProjectsPage() {
   const [trashOpen, setTrashOpen] = useState(false);
   const [view, setView] = useState<View>("list");
   const [svc, setSvc] = useState<ServiceType | "all">("all");
+  const chipInd = useIndicator(svc);
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>("open");
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
@@ -362,7 +368,8 @@ export default function ProjectsPage() {
 
       {/* 顶部工具栏：第一条为服务类型，第二条为搜索、状态、视图与回收站 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("proj.services")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+        <div ref={chipInd.ref} role="group" aria-label={t("proj.services")} className="relative flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+          {chipInd.show && <span aria-hidden="true" className="rounded-full bg-brand shadow-[0_4px_10px_rgba(236,28,36,.2)]" style={chipInd.style} />}
           {(["all", ...SERVICE_TYPES] as const).map((s) => {
             const on = svc === s;
             return (
@@ -370,10 +377,11 @@ export default function ProjectsPage() {
                 key={s}
                 type="button"
                 aria-pressed={on}
+                data-active={on}
                 onClick={() => setSvc(s)}
                 className={cx(
-                  "h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
-                  on ? "bg-brand text-white shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "text-ink-2 hover:bg-well"
+                  "relative h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors duration-200",
+                  on ? cx("text-white", !chipInd.show && "bg-brand shadow-[0_4px_10px_rgba(236,28,36,.2)]") : "text-ink-2 hover:bg-well"
                 )}
               >
                 {s !== "all" && (

@@ -94,7 +94,7 @@ function NotificationBell({ dark }: { dark?: boolean }) {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-[52px] z-30 w-[min(360px,calc(100vw-32px))] bg-white rounded-[20px] shadow-[0_16px_40px_rgba(0,0,0,.16)] overflow-hidden">
+        <div className="absolute right-0 top-[52px] z-30 w-[min(360px,calc(100vw-32px))] bg-white rounded-[20px] shadow-[0_16px_40px_rgba(0,0,0,.16)] overflow-hidden origin-top-right animate-dropdown-in">
           <div className="flex items-center justify-between px-4 py-3 border-b border-line-soft">
             <span className="text-[14px] font-bold">{t("notif.title")}</span>
             {unread.length > 0 && (
@@ -287,7 +287,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NotificationBell dark />
           </div>
           <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
-            {loaded ? children : <PageSkeleton label={t("common.loading")} />}
+            {loaded ? (
+              // 切换页面时，只有主内容区轻轻淡入，侧边栏不动
+              <div key={path} className="flex flex-col gap-4 md:gap-5 animate-fade-in">
+                {children}
+              </div>
+            ) : (
+              <PageSkeleton label={t("common.loading")} />
+            )}
           </main>
         </div>
       </div>

@@ -80,7 +80,11 @@ export default function CalendarPage() {
   const title =
     view === "month" ? formatMonth(month, lang) : `${formatDate(week, lang)} – ${formatDate(addDays(week, 6), lang)}`;
 
+  // 切换月份 / 周的方向：下一页从右边滑入，上一页从左边
+  const [dir, setDir] = useState<0 | 1 | -1>(0);
+  const slide = dir === 1 ? "animate-slide-from-right" : dir === -1 ? "animate-slide-from-left" : "";
   const step = (n: number) => {
+    setDir(n > 0 ? 1 : -1);
     if (view === "month") setMonth(addMonths(month, n));
     else setWeek(addDays(week, 7 * n));
   };
@@ -112,6 +116,7 @@ export default function CalendarPage() {
           <Button
             size="sm"
             onClick={() => {
+              setDir(monthStr() > month ? 1 : monthStr() < month ? -1 : 0);
               setMonth(monthStr());
               setWeek(weekStart(today));
               setSelDay(today);
@@ -164,7 +169,7 @@ export default function CalendarPage() {
 
       {view === "month" && (
         <div className="md:hidden flex flex-col gap-3">
-          <div className="bg-card rounded-[22px] p-2">
+          <div className="bg-card rounded-[22px] p-2 overflow-hidden">
             <div className="grid grid-cols-7">
               {weekdays.map((w) => (
                 <div key={w} className="py-1.5 text-center text-[12px] font-medium text-muted">
@@ -172,7 +177,7 @@ export default function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-y-0.5">
+            <div key={month} className={cx("grid grid-cols-7 gap-y-0.5", slide)}>
               {days.map((d) => {
                 const inMonth = d.startsWith(month);
                 const list = itemsOnDay(items, d);
@@ -187,7 +192,7 @@ export default function CalendarPage() {
                     aria-pressed={sel}
                     aria-label={`${formatDate(d, lang)}${list.length ? ` · ${list.length}` : ""}`}
                     className={cx(
-                      "h-[52px] rounded-[14px] flex flex-col items-center justify-center gap-1 cursor-pointer",
+                      "h-[52px] rounded-[14px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-[background-color,transform] duration-150 active:scale-95",
                       sel ? "bg-brand text-white" : isToday ? "bg-accent-soft" : ""
                     )}
                   >
@@ -214,10 +219,12 @@ export default function CalendarPage() {
                 {t("cal.new")}
               </Button>
             </div>
-            {itemsOnDay(items, selDay).length === 0 && <p className="m-0 py-3 text-[13px] text-muted">{t("common.none")}</p>}
-            {itemsOnDay(items, selDay).map((it) => (
-              <Chip key={it.key} item={it} onOpen={open} />
-            ))}
+            <div key={selDay} className="flex flex-col gap-2.5 animate-rise-in">
+              {itemsOnDay(items, selDay).length === 0 && <p className="m-0 py-3 text-[13px] text-muted">{t("common.none")}</p>}
+              {itemsOnDay(items, selDay).map((it) => (
+                <Chip key={it.key} item={it} onOpen={open} />
+              ))}
+            </div>
           </section>
         </div>
       )}
@@ -232,7 +239,7 @@ export default function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7">
+            <div key={month} className={cx("grid grid-cols-7", dir !== 0 && "animate-fade-in")}>
               {days.map((d, i) => {
                 const inMonth = d.startsWith(month);
                 const list = itemsOnDay(items, d);
@@ -282,7 +289,7 @@ export default function CalendarPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5">
+        <div key={week} className={cx("grid grid-cols-1 md:grid-cols-7 gap-2.5", dir !== 0 && "animate-fade-in")}>
           {days.map((d) => {
             const list = itemsOnDay(items, d);
             return (
