@@ -13,6 +13,7 @@ export function SwipeRow({
   deleteLabel,
   enabled = true,
   className,
+  leaving,
   children,
 }: {
   open: boolean;
@@ -21,6 +22,7 @@ export function SwipeRow({
   deleteLabel: string;
   enabled?: boolean;
   className?: string;
+  leaving?: boolean; // 删除确认后：先收起高度再移走
   children: ReactNode;
 }) {
   const start = useRef<{ x: number; y: number; base: number } | null>(null);
@@ -29,6 +31,13 @@ export function SwipeRow({
   const [dx, setDx] = useState<number | null>(null);
 
   if (!enabled) return <div className={className}>{children}</div>;
+  return (
+    <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
+      <div className="min-h-0 overflow-hidden">{renderRow()}</div>
+    </div>
+  );
+
+  function renderRow() {
 
   const offset = dx ?? (open ? -ACTION_W : 0);
 
@@ -104,4 +113,5 @@ export function SwipeRow({
       </div>
     </div>
   );
+  }
 }

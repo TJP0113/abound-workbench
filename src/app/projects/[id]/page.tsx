@@ -15,6 +15,7 @@ import { OrderFormsPanel } from "@/components/OrderFormsPanel";
 import { TaskActions } from "@/components/TaskBits";
 import { Button, Card, DueLabel, EmptyState, Icon, ServiceTag, StatusDot, TASK_STATUS_COLORS, cx } from "@/components/ui";
 import { useActions } from "@/lib/actions";
+import { useIndicator } from "@/lib/motion";
 import { EVENT_COLORS } from "@/lib/services";
 import { projectProgress, serviceProgressWithTasks, socialCycleProgress, taskTitle } from "@/lib/project-utils";
 import { formatDate, formatMonth, monthStr } from "@/lib/dates";
@@ -25,6 +26,7 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
   const { toast } = useFeedback();
   const { tasks } = useData();
   const { updateProject } = useActions();
+  const ind = useIndicator(svc.current);
   const canEdit = isAdmin || (!!member && project.memberEmails.includes(member.email));
   const pct = serviceProgressWithTasks(project, svc, tasks);
 
@@ -58,22 +60,30 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
           </div>
         )}
       </div>
-      <ol className="list-none m-0 p-0 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
+      <div ref={ind.ref} className="relative">
+      {/* 红色「目前阶段」底色：阶段推进时滑到下一格 */}
+      {ind.show && <span aria-hidden="true" className="rounded-[16px] bg-brand shadow-[0_6px_14px_rgba(236,28,36,.2)]" style={ind.style} />}
+      <ol className="relative list-none m-0 p-0 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))" }}>
         {svc.stages.map((s, i) => {
           const done = i < svc.current;
           const now = i === svc.current;
           return (
             <li
               key={`${s}-${i}`}
+              data-active={now}
               className={cx(
-                "flex flex-col gap-2 p-3 rounded-[16px] min-h-[76px] box-border border",
-                now ? "bg-brand text-white border-transparent shadow-[0_6px_14px_rgba(236,28,36,.2)]" : done ? "bg-paper border-transparent" : "bg-white border-line-soft"
+                "flex flex-col gap-2 p-3 rounded-[16px] min-h-[76px] box-border border transition-[background-color,border-color,color] duration-300",
+                now
+                  ? cx("text-white border-transparent", !ind.show && "bg-brand shadow-[0_6px_14px_rgba(236,28,36,.2)]")
+                  : done
+                    ? "bg-paper border-transparent"
+                    : "bg-white border-line-soft"
               )}
             >
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-bold"
+                  className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-bold transition-colors duration-300"
                   style={{
                     background: now ? "#fff" : done ? "#1C1A18" : "#F3F2EF",
                     color: now ? "#EC1C24" : done ? "#fff" : "#57524C",
@@ -90,6 +100,7 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
           );
         })}
       </ol>
+      </div>
     </div>
   );
 }

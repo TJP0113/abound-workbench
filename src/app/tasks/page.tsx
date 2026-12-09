@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useFeedback } from "@/components/Feedback";
@@ -12,6 +12,7 @@ import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBa
 import { useActions } from "@/lib/actions";
 import { taskTitle } from "@/lib/project-utils";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
+import { useFlip, useIndicator } from "@/lib/motion";
 import { useBoardDrag } from "@/lib/useBoardDrag";
 import type { Task, TaskStatus } from "@/lib/types";
 
@@ -31,6 +32,7 @@ function TaskCard({ task, onOpen, bind, dim, ghost }: { task: Task; onOpen: () =
   return (
     <article
       {...bind}
+      data-flip={ghost ? undefined : task.id}
       className={cx(
         "bg-white rounded-[16px] p-3.5 flex flex-col gap-2.5 select-none cursor-grab active:cursor-grabbing [-webkit-touch-callout:none] transition-opacity",
         dim && "opacity-40",
@@ -205,7 +207,14 @@ function TasksInner() {
   const [who, setWho] = useState<string>(isAdmin ? "all" : "mine");
   const [form, setForm] = useState<{ task?: Task; routine?: boolean } | null>(null);
   const [mobileCol, setMobileCol] = useState<Task["status"]>("todo");
+  const [colDir, setColDir] = useState<0 | 1 | -1>(0); // 手机切换栏位的方向
+  const pickCol = (col: TaskStatus) => {
+    setColDir(COLUMNS.indexOf(col) >= COLUMNS.indexOf(mobileCol) ? 1 : -1);
+    setMobileCol(col);
+  };
+  const dropFrom = useRef<{ id: string; rect: DOMRect; where?: string } | null>(null);
   const [kind, setKind] = useState<"all" | "project" | "routine">("all");
+  const chipInd = useIndicator(kind);
   const [q, setQ] = useState("");
   const [showAllDone, setShowAllDone] = useState(false);
   const today = todayStr();
@@ -258,6 +267,9 @@ function TasksInner() {
   const moveTask = async (tk: Task, target: string) => {
     const status = target as TaskStatus;
     if (!canMove(tk, target)) return;
+    // 记下放手时卡片的位置，让卡片从手指处滑到新栏位
+    const g = document.getElementById("drag-ghost");
+    if (g) dropFrom.current = { id: tk.id, rect: g.getBoundingClientRect(), where: status };
     if (tk.kind === "routine") {
       if (status === "done") {
         await api("/api/routine/complete", { id: tk.id }).catch(() => toast(t("err.permission")));
@@ -275,6 +287,8 @@ function TasksInner() {
   };
 
   const { bind, view, swallowAfterDrag } = useBoardDrag<Task>(canMove, moveTask);
+  // 卡片换栏、排序变化时平滑移动（拖动中不重算）
+  const boardRef = useFlip<HTMLDivElement>([tasks, kind, who, q, showAllDone], dropFrom);
 
   const closeForm = () => {
     setForm(null);
@@ -310,7 +324,8 @@ function TasksInner() {
 
       {/* 顶部筛选条（与项目页同款）：第一条为任务类型，第二条为搜索与负责人 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+        <div ref={chipInd.ref} role="group" aria-label={t("task.typeFilter")} className="relative flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+          {chipInd.show && <span aria-hidden="true" className="rounded-full bg-brand shadow-[0_4px_10px_rgba(236,28,36,.2)]" style={chipInd.style} />}
           {(
             [
               ["all", t("common.all"), null],
@@ -324,10 +339,11 @@ function TasksInner() {
                 key={k}
                 type="button"
                 aria-pressed={on}
+                data-active={on}
                 onClick={() => setKind(k)}
                 className={cx(
-                  "h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
-                  on ? "bg-brand text-white shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "text-ink-2 hover:bg-well"
+                  "relative h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors duration-200",
+                  on ? cx("text-white", !chipInd.show && "bg-brand shadow-[0_4px_10px_rgba(236,28,36,.2)]") : "text-ink-2 hover:bg-well"
                 )}
               >
                 {dot && <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: dot }} />}
@@ -429,7 +445,7 @@ function TasksInner() {
               role="tab"
               data-drop={col}
               aria-selected={on}
-              onClick={() => setMobileCol(col)}
+              onClick={() => pickCol(col)}
               className={cx(
                 "flex-none h-9 pl-3 pr-2 rounded-full text-[13px] font-medium flex items-center gap-1.5 border cursor-pointer transition-shadow",
                 on ? "bg-brand text-white border-transparent" : "bg-white text-ink-2 border-line",
@@ -444,8 +460,8 @@ function TasksInner() {
         })}
       </div>
 
-      <div className="md:overflow-x-auto pb-2">
-        <div className="flex flex-col md:grid gap-3 md:min-w-[1048px] md:[grid-template-columns:repeat(5,minmax(200px,1fr))]">
+      <div className="md:overflow-x-auto pb-2 max-md:overflow-x-clip max-md:px-1 max-md:-mx-1">
+        <div ref={boardRef} className="flex flex-col md:grid gap-3 md:min-w-[1048px] md:[grid-template-columns:repeat(5,minmax(200px,1fr))]">
           {COLUMNS.map((col) => {
             let list = filtered.filter((x) => x.status === col).sort((a, b) => a.due.localeCompare(b.due));
             const total = list.length;
@@ -460,6 +476,8 @@ function TasksInner() {
                 className={cx(
                   "bg-[#E9E6E1] rounded-[20px] p-3 flex-col gap-2.5 md:min-h-[240px] transition-shadow",
                   col === mobileCol ? "flex" : "hidden md:flex",
+                  col === mobileCol && colDir === 1 && "max-md:animate-slide-from-right",
+                  col === mobileCol && colDir === -1 && "max-md:animate-slide-from-left",
                   hot(col) && "ring-2 ring-accent ring-offset-2 ring-offset-paper"
                 )}
               >
@@ -497,6 +515,7 @@ function TasksInner() {
       {/* 拖动时跟随手指的卡片 */}
       {view && (
         <div
+          id="drag-ghost"
           aria-hidden="true"
           className="fixed z-[60] pointer-events-none"
           style={{
