@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
-import { Avatar, Button, Field, Modal, Segmented, cx } from "./ui";
+import { Avatar, Button, Field, Modal, ModalCancel, Segmented, cx, useDirty } from "./ui";
 import { CommentThread, TaskPersonView } from "./TaskPersonPanel";
 import { useActions } from "@/lib/actions";
+import { useTaskMoves } from "@/lib/useTaskMoves";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
 import { taskTitle } from "@/lib/project-utils";
 import type { Priority, Repeat, Subtask, Task, TaskStatus } from "@/lib/types";
@@ -31,11 +32,12 @@ export function TaskForm({
   routine?: boolean; // 默认建立日常事务
 }) {
   const { t, lang, isAdmin, member } = useAuth();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
+  const moves = useTaskMoves();
   const { projects, members, tasks } = useData();
   // 打开时的任务快照可能过期（如刚添加了评论），以实时数据为准
   const task = taskProp ? tasks.find((x) => x.id === taskProp.id) ?? taskProp : undefined;
-  const { createTask, updateTask, deleteTask } = useActions();
+  const { createTask, updateTask } = useActions();
   const today = todayStr();
   const openProjects = projects.filter((p) => p.status !== "cancelled" && (p.status !== "done" || p.id === task?.projectId));
 
@@ -57,6 +59,8 @@ export function TaskForm({
   const [person, setPerson] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [commentDraft, setCommentDraft] = useState(false);
+  const dirty = useDirty(f) || !!draft.trim() || commentDraft;
   const up = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
 
   const isRoutineKind = f.kind === "routine";
@@ -154,6 +158,7 @@ export function TaskForm({
           note: f.note,
         });
       }
+      toast(t(task ? "common.saved" : "toast.taskCreated"), "success");
       onClose();
     } catch (e) {
       console.error(e);
@@ -164,9 +169,9 @@ export function TaskForm({
   };
 
   const remove = async () => {
-    if (!task || !(await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.delete"), danger: true }))) return;
-    await deleteTask(task.id);
+    if (!task || !(await confirm({ title: taskTitle(task, lang), message: t("toast.deleteHint"), confirmLabel: t("common.delete"), danger: true }))) return;
     onClose();
+    await moves.remove(task);
   };
 
   const ro = !canEditAll;
@@ -177,6 +182,7 @@ export function TaskForm({
       onClose={onClose}
       title={person ? members.find((m) => m.email === person)?.name ?? person : task ? (ro ? taskTitle(task, lang) : t("task.edit")) : t("task.new")}
       side
+      dirty={dirty}
       footer={person ? (
         <Button onClick={() => setPerson(null)}>{t("task.backToEdit")}</Button>
       ) : (
@@ -187,7 +193,7 @@ export function TaskForm({
               {t("common.delete")}
             </Button>
           )}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <ModalCancel />
           {(canEditAll || isAssignee) && (
             <Button variant="primary" onClick={save} disabled={busy}>
               {t("common.save")}
@@ -198,7 +204,7 @@ export function TaskForm({
       }
     >
       {person ? (
-        <TaskPersonView email={person} task={task} />
+        <TaskPersonView email={person} task={task} onDraft={setCommentDraft} />
       ) : (
       <>
       {canEditAll && (
@@ -404,7 +410,7 @@ export function TaskForm({
       {task && ro && (
         <section className="flex flex-col gap-2 pt-2">
           <h3 className="m-0 text-[13px] font-medium text-ink-2">{t("task.comments")}</h3>
-          <CommentThread task={task} />
+          <CommentThread task={task} onDraft={setCommentDraft} />
         </section>
       )}
       </>

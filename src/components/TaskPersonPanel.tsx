@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
@@ -12,12 +12,18 @@ import type { Task, TaskComment } from "@/lib/types";
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** 任务评论：列表 + 输入框（管理员与项目成员可写） */
-export function CommentThread({ task }: { task: Task }) {
+export function CommentThread({ task, onDraft }: { task: Task; onDraft?: (has: boolean) => void }) {
   const { t, lang, isAdmin, member } = useAuth();
   const { toast } = useFeedback();
   const { updateTask } = useActions();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // 告诉外层弹窗有没有还没发送的评论
+  const has = !!text.trim();
+  useEffect(() => {
+    onDraft?.(has);
+    return () => onDraft?.(false);
+  }, [has, onDraft]);
   const canComment = isAdmin || (!!member && task.memberEmails.includes(member.email));
   const list = task.comments ?? [];
 
@@ -78,7 +84,7 @@ export function CommentThread({ task }: { task: Task }) {
 }
 
 /** 点击负责人头像后，在同一个右侧面板里显示：该成员的工作量、未完成任务，以及本任务的评论 */
-export function TaskPersonView({ email, task }: { email: string; task?: Task }) {
+export function TaskPersonView({ email, task, onDraft }: { email: string; task?: Task; onDraft?: (has: boolean) => void }) {
   const { t } = useAuth();
   const { members, tasks } = useData();
   const person = members.find((m) => m.email === email);
@@ -117,7 +123,7 @@ export function TaskPersonView({ email, task }: { email: string; task?: Task }) 
       {task && (
         <section className="flex flex-col gap-2">
           <h3 className="m-0 text-[13px] font-bold">{t("task.comments")}</h3>
-          <CommentThread task={task} />
+          <CommentThread task={task} onDraft={onDraft} />
         </section>
       )}
     </div>

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
-import { Button, Field, Icon, Modal, Segmented, cx } from "./ui";
+import { useFeedback } from "./Feedback";
+import { Button, Field, Icon, Modal, ModalCancel, Segmented, cx, useDirty } from "./ui";
 import { OrderFormSheet, SHEET_W } from "./OrderFormSheet";
 import {
   LABELS,
@@ -203,6 +204,7 @@ export function OrderFormEditor({
   onExport: (f: OrderForm) => void;
 }) {
   const { t } = useAuth();
+  const { toast } = useFeedback();
   const [f, setF] = useState<Draft>(() => (form ? { ...form } : initial!));
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [busy, setBusy] = useState(false);
@@ -216,6 +218,7 @@ export function OrderFormEditor({
   const sheetBox = useRef<HTMLDivElement>(null);
   const [sheetH, setSheetH] = useState(794);
   const up = (p: Partial<Draft>) => setF((o) => ({ ...o, ...p }));
+  const dirty = useDirty(f) || !!uploading;
   const original = useRef(new Set([form?.frontImage, form?.backImage, ...(form?.images || []).map((i) => i.id)].filter(Boolean) as string[]));
 
   useEffect(() => {
@@ -268,6 +271,7 @@ export function OrderFormEditor({
     try {
       const id = await saveOrderForm(f, form?.id);
       saved.current = true;
+      toast(t("common.saved"), "success");
       replaced.current.forEach((x) => deleteOrderImage(x));
       onClose();
       if (andExport) onExport({ ...f, id });
@@ -286,12 +290,13 @@ export function OrderFormEditor({
     <Modal
       open={open}
       onClose={close}
+      dirty={dirty}
       wide
       title={`${isMerch ? t("of.merch") : t("of.uniform")} · ORDER FORM`}
       footer={
         <>
           {error && <span className="mr-auto self-center text-[13px] text-danger">{error}</span>}
-          <Button onClick={close}>{t("common.cancel")}</Button>
+          <ModalCancel />
           <Button onClick={() => save(true)} disabled={busy || !!uploading}>
             {t("of.saveAndPdf")}
           </Button>

@@ -9,6 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { Button, Icon, cx } from "./ui";
+import { UNDO_MS } from "@/lib/defer";
 
 type Tone = "error" | "success" | "info";
 
@@ -16,12 +17,20 @@ export interface ConfirmOptions {
   title?: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
 }
 
 interface Feedback {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
-  toast: (message: string, tone?: Tone) => void;
+  toast: (message: string, tone?: Tone, action?: ToastAction) => void;
+}
+
+/** 提示条上的按钮（例：撤销） */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+  duration?: number;
 }
 
 const Ctx = createContext<Feedback | null>(null);
@@ -30,6 +39,7 @@ interface ToastItem {
   id: number;
   message: string;
   tone: Tone;
+  action?: ToastAction;
 }
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
@@ -48,10 +58,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const toast = useCallback((message: string, tone: Tone = "error") => {
+  const toast = useCallback((message: string, tone: Tone = "error", action?: ToastAction) => {
     const id = ++seq.current;
-    setToasts((list) => [...list.slice(-2), { id, message, tone }]);
-    window.setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), tone === "error" ? 5000 : 3000);
+    setToasts((list) => [...list.slice(-2), { id, message, tone, action }]);
+    window.setTimeout(() => setToasts((list) => list.filter((x) => x.id !== id)), action ? action.duration ?? UNDO_MS : tone === "error" ? 5000 : 3000);
   }, []);
 
   // 打开 / 关闭确认框
@@ -113,7 +123,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button autoFocus onClick={() => finish(false)}>
-                {t("common.cancel")}
+                {pending.cancelLabel || t("common.cancel")}
               </Button>
               <Button
                 variant={pending.danger ? "primary" : "dark"}
@@ -131,7 +141,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         popover="manual"
         role="status"
         aria-live="polite"
-        className="toast-layer fixed inset-x-0 top-auto h-auto bottom-[max(84px,calc(env(safe-area-inset-bottom)+84px))] md:bottom-6 m-0 mx-auto p-0 border-0 bg-transparent w-[min(440px,calc(100%-32px))] flex flex-col gap-2 overflow-visible"
+        className="toast-layer fixed inset-x-0 top-auto h-auto bottom-[calc(env(safe-area-inset-bottom)+142px)] md:bottom-6 m-0 mx-auto p-0 border-0 bg-transparent w-[min(440px,calc(100%-32px))] flex flex-col gap-2 overflow-visible"
       >
         {toasts.map((x) => (
           <div
@@ -146,6 +156,18 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               )}
             />
             <span className="flex-1 min-w-0 break-words">{x.message}</span>
+            {x.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  setToasts((list) => list.filter((y) => y.id !== x.id));
+                  x.action!.onClick();
+                }}
+                className="-my-2.5 min-h-10 px-3 flex-none rounded-full font-semibold text-[#FF9A8A] hover:bg-white/10 cursor-pointer"
+              >
+                {x.action.label}
+              </button>
+            )}
             <button
               type="button"
               aria-label={t("common.close")}

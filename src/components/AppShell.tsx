@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { useData } from "./DataProvider";
 import { Avatar, Icon, cx } from "./ui";
+import { GlobalSearch } from "./GlobalSearch";
+import { QuickCreate } from "./QuickCreate";
 import { useActions } from "@/lib/actions";
 import { formatDateTime } from "@/lib/dates";
 import { refreshPush } from "@/lib/push";
@@ -204,6 +206,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [state, api, isAdmin]);
 
+  // Ctrl / ⌘ K：全站搜索（已有弹窗打开时不叠加）
+  const [searching, setSearching] = useState(false);
+  const ready = state === "ready" && loaded && !isLogin;
+  useEffect(() => {
+    if (!ready) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]")) setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready]);
+
   if (isLogin) return <>{children}</>;
   if (state !== "ready" || !member) return <FullScreenMessage>{t("common.loading")}</FullScreenMessage>;
 
@@ -211,6 +228,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // 手机底部最多 5 个：不放「员工」，确保「设置」（开启通知）一定在
   const mobileItems = items.filter((n) => n.href !== "/team");
 
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const lastBackup = member.lastBackupAt || 0;
   const backupDue = isAdmin && Date.now() - lastBackup > 30 * 86400000;
 
@@ -226,6 +244,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[32px] w-auto self-start" />
             <div className="text-[12px] text-[#A39D95]">{t("app.sub")}</div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            aria-keyshortcuts="Control+K Meta+K"
+            className="h-11 px-4 flex-none rounded-full bg-nav-card text-[#C9C4BD] hover:text-white text-[13.5px] flex items-center gap-2.5 cursor-pointer"
+          >
+            <Icon name="search" size={16} />
+            {t("common.search")}
+            <kbd className="ml-auto font-sans text-[12px] text-[#A39D95]">{isMac ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
           <div className="flex flex-col gap-0.5 p-2 rounded-[24px] bg-nav-card">
             {items.map((n) => {
               const active = isActive(path, n.href);
@@ -283,9 +311,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="md:hidden sticky top-0 z-20 bg-nav text-white pl-4 pr-2.5 pt-[max(6px,env(safe-area-inset-top))] pb-1.5 flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[24px] w-auto mr-auto" />
+            <button
+              type="button"
+              aria-label={t("search.title")}
+              onClick={() => setSearching(true)}
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-[#2C2926] text-white cursor-pointer"
+            >
+              <Icon name="search" />
+            </button>
             <NotificationBell dark />
           </div>
-          <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-6 md:pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
+          <main key={path} className="animate-page-in px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-24 md:pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
             {loaded ? children : <PageSkeleton label={t("common.loading")} />}
           </main>
         </div>
@@ -320,6 +356,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+
+      {ready && <QuickCreate />}
+      {ready && searching && <GlobalSearch onClose={() => setSearching(false)} />}
     </div>
   );
 }

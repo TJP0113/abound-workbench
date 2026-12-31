@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
-import { Avatar, Button, Card, Field, Icon, Modal, PageHeader, Pill, cx } from "@/components/ui";
+import { Avatar, Button, Card, Field, Icon, Modal, ModalCancel, PageHeader, Pill, cx, useDirty } from "@/components/ui";
 import { useActions } from "@/lib/actions";
 import type { Member, Role } from "@/lib/types";
 
@@ -17,6 +18,8 @@ function MemberForm({ open, onClose, member }: { open: boolean; onClose: () => v
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const dirty = useDirty(f);
+  const { toast } = useFeedback();
   const up = (p: Partial<Member>) => setF((o) => ({ ...o, ...p }));
 
   const save = async () => {
@@ -33,6 +36,7 @@ function MemberForm({ open, onClose, member }: { open: boolean; onClose: () => v
     setBusy(true);
     try {
       await saveMember({ ...f, email, name: f.name.trim() });
+      toast(t("common.saved"), "success");
       onClose();
     } catch (e) {
       console.error(e);
@@ -46,11 +50,12 @@ function MemberForm({ open, onClose, member }: { open: boolean; onClose: () => v
     <Modal
       open={open}
       onClose={onClose}
+      dirty={dirty}
       title={member ? t("team.edit") : t("team.add")}
       footer={
         <>
           {error && <span className="mr-auto self-center text-[13px] text-danger">{error}</span>}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <ModalCancel />
           <Button variant="primary" onClick={save} disabled={busy}>
             {t("common.save")}
           </Button>

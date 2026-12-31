@@ -4,18 +4,19 @@ import { useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useFeedback } from "./Feedback";
 import { useData } from "./DataProvider";
-import { Button, Field, Modal, cx } from "./ui";
+import { Button, Field, Modal, ModalCancel, cx, useDirty } from "./ui";
 import { useActions } from "@/lib/actions";
 import type { CalEvent, EventType } from "@/lib/types";
 import { todayStr } from "@/lib/dates";
+import { UNDO_MS } from "@/lib/defer";
 
 const TYPES: EventType[] = ["meeting", "internal", "delivery", "deadline"];
 
 export function EventForm({ open, onClose, event, date }: { open: boolean; onClose: () => void; event?: CalEvent; date?: string }) {
   const { t, isAdmin, member } = useAuth();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const { members, projects } = useData();
-  const { saveEvent, deleteEvent } = useActions();
+  const { saveEvent, deleteEvent, restoreEvent } = useActions();
   const canEdit = !event || isAdmin || event.createdBy === member?.email;
   const [f, setF] = useState<Omit<CalEvent, "id">>(() =>
     event
@@ -32,6 +33,7 @@ export function EventForm({ open, onClose, event, date }: { open: boolean; onClo
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const dirty = useDirty(f);
   const up = (p: Partial<CalEvent>) => setF((o) => ({ ...o, ...p }));
 
   const save = async () => {
@@ -55,6 +57,7 @@ export function EventForm({ open, onClose, event, date }: { open: boolean; onClo
       // 去掉不能改的栏位
       delete (data as Partial<CalEvent>).id;
       await saveEvent(data, event?.id);
+      toast(t(event ? "common.saved" : "toast.eventCreated"), "success");
       onClose();
     } catch (e) {
       console.error(e);
@@ -68,6 +71,7 @@ export function EventForm({ open, onClose, event, date }: { open: boolean; onClo
     <Modal
       open={open}
       onClose={onClose}
+      dirty={dirty}
       title={event ? t("cal.edit") : t("cal.new")}
       footer={
         <>
@@ -77,15 +81,26 @@ export function EventForm({ open, onClose, event, date }: { open: boolean; onClo
               variant="danger"
               className="mr-auto"
               onClick={async () => {
-                if (!(await confirm({ message: t("common.confirmDelete"), confirmLabel: t("common.delete"), danger: true }))) return;
-                await deleteEvent(event.id);
+                if (!(await confirm({ title: event.title, message: t("toast.deleteHint"), confirmLabel: t("common.delete"), danger: true }))) return;
+                try {
+                  await deleteEvent(event.id);
+                } catch (e) {
+                  console.error(e);
+                  toast(t("err.permission"));
+                  return;
+                }
                 onClose();
+                toast(t("toast.deleted"), "success", {
+                  label: t("common.undo"),
+                  duration: UNDO_MS + 3000,
+                  onClick: () => restoreEvent(event).catch(() => toast(t("err.generic"))),
+                });
               }}
             >
               {t("common.delete")}
             </Button>
           )}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <ModalCancel />
           {canEdit && (
             <Button variant="primary" onClick={save} disabled={busy}>
               {t("common.save")}

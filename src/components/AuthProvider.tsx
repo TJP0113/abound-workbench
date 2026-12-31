@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from "firebase/auth";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { auth, db, firebaseConfigured } from "@/lib/firebase";
+import { flushDeferred } from "@/lib/defer";
 import { stageLabel, translate } from "@/lib/i18n";
 import type { Lang, Member } from "@/lib/types";
 
@@ -20,7 +21,7 @@ interface Ctx {
   stage: (s: string) => string;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
-  api: <T = unknown>(path: string, body?: unknown) => Promise<T>;
+  api: <T = unknown>(path: string, body?: unknown, opts?: { keepalive?: boolean }) => Promise<T>;
 }
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -52,13 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const api = useCallback(
-    async <T,>(path: string, body?: unknown): Promise<T> => {
+    async <T,>(path: string, body?: unknown, opts?: { keepalive?: boolean }): Promise<T> => {
       const u = auth().currentUser;
       const token = u ? await u.getIdToken() : "";
       const res = await fetch(path, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(body ?? {}),
+        keepalive: opts?.keepalive,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
@@ -133,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await flushDeferred(); // 还在等撤销时间的工作先送出
     await fbSignOut(auth());
   }, []);
 

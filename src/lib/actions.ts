@@ -15,6 +15,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { UNDO_MS, cancelDeferred, defer } from "./defer";
 import { translate } from "./i18n";
 import { monthStr, todayStr } from "./dates";
 import type { AppNotification, CalEvent, Member, NotificationType, Project, Task, TaskStatus } from "./types";
@@ -251,18 +252,48 @@ export function useActions() {
       if (status === "revise") patch.reviewNote = reviewNote ?? "";
       await updateDoc(doc(db(), "tasks", t.id), clean({ ...patch, updatedAt: Date.now() }));
       const link = `/tasks?task=${t.id}`;
-      if (status === "review") await notify(adminEmails, "submitted", { title: t.title }, link);
-      if (status === "revise") await notify(t.assigneeEmails, "rejected", { title: t.title }, link);
-      if (status === "done" && t.status === "review") await notify(t.assigneeEmails, "approved", { title: t.title }, link);
-      if (status === "done" && t.kind === "routine") api("/api/maintenance").catch(() => {});
-      requestSync();
+      // 通知延后几秒才发出：这段时间内撤销，对方就不会收到
+      defer(`status:${t.id}`, async () => {
+        if (status === "review") await notify(adminEmails, "submitted", { title: t.title }, link);
+        if (status === "revise") await notify(t.assigneeEmails, "rejected", { title: t.title }, link);
+        if (status === "done" && t.status === "review") await notify(t.assigneeEmails, "approved", { title: t.title }, link);
+        if (status === "done" && t.kind === "routine") api("/api/maintenance").catch(() => {});
+        requestSync();
+      });
     },
     [adminEmails, notify, requestSync, api]
+  );
+
+  /** 撤销换状态；若这段时间别人又改了状态则不动，返回 false */
+  const undoTaskStatus = useCallback(
+    async (prev: Task, moved: TaskStatus) => {
+      const ref = doc(db(), "tasks", prev.id);
+      const snap = await getDoc(ref);
+      if (!snap.exists() || (snap.data() as Task).status !== moved) return false;
+      cancelDeferred(`status:${prev.id}`);
+      const patch: Partial<Task> = { status: prev.status, updatedAt: Date.now() };
+      if (moved === "revise") patch.reviewNote = prev.reviewNote ?? "";
+      await updateDoc(ref, patch);
+      requestSync();
+      return true;
+    },
+    [requestSync]
   );
 
   const deleteTask = useCallback(
     async (id: string) => {
       await deleteDoc(doc(db(), "tasks", id));
+      cancelDeferred(`status:${id}`);
+      defer(`delete:${id}`, requestSync, UNDO_MS + 3500);
+    },
+    [requestSync]
+  );
+
+  /** 撤销删除：用原来的编号放回 */
+  const restoreTask = useCallback(
+    async ({ id, ...data }: Task) => {
+      cancelDeferred(`delete:${id}`);
+      await setDoc(doc(db(), "tasks", id), clean(data));
       requestSync();
     },
     [requestSync]
@@ -283,6 +314,15 @@ export function useActions() {
   const deleteEvent = useCallback(
     async (id: string) => {
       await deleteDoc(doc(db(), "events", id));
+      defer(`delete:${id}`, requestSync, UNDO_MS + 3500);
+    },
+    [requestSync]
+  );
+
+  const restoreEvent = useCallback(
+    async ({ id, ...data }: CalEvent) => {
+      cancelDeferred(`delete:${id}`);
+      await setDoc(doc(db(), "events", id), clean(data));
       requestSync();
     },
     [requestSync]
@@ -312,9 +352,12 @@ export function useActions() {
     createTask,
     updateTask,
     setTaskStatus,
+    undoTaskStatus,
     deleteTask,
+    restoreTask,
     saveEvent,
     deleteEvent,
+    restoreEvent,
     saveMember,
     markRead,
     requestSync,

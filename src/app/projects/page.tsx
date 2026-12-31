@@ -27,6 +27,7 @@ import { SERVICE_COLORS, SERVICE_TYPES, defaultStages } from "@/lib/services";
 import { currentStage, projectProgress, socialCycleProgress } from "@/lib/project-utils";
 import { addDays, daysBetween, formatDate, parseDate, todayStr } from "@/lib/dates";
 import { useActions } from "@/lib/actions";
+import { useStickyState } from "@/lib/useStickyState";
 import type { Project, ProjectStatus, ServiceType, UniformVariant } from "@/lib/types";
 
 type View = "list" | "board" | "timeline";
@@ -36,16 +37,22 @@ const LIST_COLS = "minmax(170px,2fr) minmax(120px,1.3fr) minmax(110px,1.2fr) 150
 
 function ListView({ projects }: { projects: Project[] }) {
   const { t, stage, isAdmin } = useAuth();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const { tasks, memberName } = useData();
-  const { deleteProject } = useActions();
+  const { deleteProject, restoreProject } = useActions();
   const [openId, setOpenId] = useState<string | null>(null);
   if (!projects.length) return <EmptyState>{t("proj.empty")}</EmptyState>;
 
   const remove = async (p: Project) => {
     if (!(await confirm({ title: p.name, message: t("proj.deleteConfirm"), confirmLabel: t("common.delete"), danger: true }))) return setOpenId(null);
     setOpenId(null);
-    await deleteProject(p.id);
+    try {
+      await deleteProject(p.id);
+      toast(t("toast.trashed"), "success", { label: t("common.undo"), onClick: () => restoreProject(p.id).catch(() => toast(t("err.generic"))) });
+    } catch (e) {
+      console.error(e);
+      toast(t("err.permission"));
+    }
   };
 
   return (
@@ -153,7 +160,7 @@ function BoardView({ projects }: { projects: Project[] }) {
   const { t, stage } = useAuth();
   const { memberName } = useData();
   const { updateProject } = useActions();
-  const [key, setKey] = useState<(typeof BOARD_KEYS)[number]>("brand");
+  const [key, setKey] = useStickyState<(typeof BOARD_KEYS)[number]>("proj.board", "brand");
   const [dragging, setDragging] = useState<string | null>(null);
   const [type, variant] = key.split(":") as [ServiceType, UniformVariant | undefined];
   const columns = [...defaultStages(type, variant), "__done"];
@@ -325,10 +332,10 @@ export default function ProjectsPage() {
   const { t, isAdmin } = useAuth();
   const { projects, trash } = useData();
   const [trashOpen, setTrashOpen] = useState(false);
-  const [view, setView] = useState<View>("list");
-  const [svc, setSvc] = useState<ServiceType | "all">("all");
-  const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>("open");
-  const [q, setQ] = useState("");
+  const [view, setView] = useStickyState<View>("proj.view", "list");
+  const [svc, setSvc] = useStickyState<ServiceType | "all">("proj.svc", "all");
+  const [status, setStatus] = useStickyState<(typeof STATUS_FILTERS)[number]>("proj.status", "open");
+  const [q, setQ] = useStickyState<string>("proj.q", "");
   const [creating, setCreating] = useState(false);
 
   const counts = useMemo(() => {
@@ -357,7 +364,7 @@ export default function ProjectsPage() {
           <>
             <TopBar />
             {isAdmin && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button className="max-md:hidden" variant="primary" onClick={() => setCreating(true)}>
                 <Icon name="plus" size={16} />
                 {t("proj.new")}
               </Button>
@@ -452,7 +459,7 @@ export default function ProjectsPage() {
         </p>}
 
       {creating && <ProjectForm open onClose={() => setCreating(false)} />}
-      {isAdmin && <TrashModal open={trashOpen} onClose={() => setTrashOpen(false)} />}
+      {isAdmin && trashOpen && <TrashModal open onClose={() => setTrashOpen(false)} />}
     </>
   );
 }

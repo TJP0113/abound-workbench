@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { useData } from "./DataProvider";
-import { Button, Field, Modal, ServiceTag, cx } from "./ui";
+import { useFeedback } from "./Feedback";
+import { Button, Field, Modal, ModalCancel, ServiceTag, cx, useDirty } from "./ui";
 import { useActions } from "@/lib/actions";
+import { goFromModal } from "@/lib/modalHistory";
 import { SERVICE_TYPES, defaultStages, newService } from "@/lib/services";
 import { addDays, monthStr, todayStr } from "@/lib/dates";
 import type { Project, ProjectService, ProjectStatus, ServiceType, UniformVariant } from "@/lib/types";
@@ -77,6 +79,7 @@ function StageEditor({ svc, onChange }: { svc: ProjectService; onChange: (s: Pro
 
 export function ProjectForm({ open, onClose, project }: { open: boolean; onClose: () => void; project?: Project }) {
   const { t, member } = useAuth();
+  const { toast } = useFeedback();
   const { members } = useData();
   const { createProject, updateProject } = useActions();
   const router = useRouter();
@@ -102,6 +105,7 @@ export function ProjectForm({ open, onClose, project }: { open: boolean; onClose
   const [busy, setBusy] = useState(false);
   const [openStages, setOpenStages] = useState<number | null>(null);
 
+  const dirty = useDirty(f);
   const up = (patch: Partial<Project>) => setF((o) => ({ ...o, ...patch }));
   const setSvc = (i: number, s: ProjectService) => up({ services: f.services.map((x, j) => (j === i ? s : x)) });
 
@@ -124,11 +128,13 @@ export function ProjectForm({ open, onClose, project }: { open: boolean; onClose
     try {
       if (project) {
         await updateProject(project.id, data, project);
+        toast(t("common.saved"), "success");
         onClose();
       } else {
         const id = await createProject(data);
         onClose();
-        router.push(`/projects/${id}`);
+        toast(t("toast.projectCreated"), "success");
+        goFromModal(router, `/projects/${id}`);
       }
     } catch (e) {
       console.error(e);
@@ -142,12 +148,13 @@ export function ProjectForm({ open, onClose, project }: { open: boolean; onClose
     <Modal
       open={open}
       onClose={onClose}
+      dirty={dirty}
       wide
       title={project ? t("proj.edit") : t("proj.new")}
       footer={
         <>
           {error && <span className="mr-auto self-center text-[13px] text-danger">{error}</span>}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <ModalCancel />
           <Button variant="primary" onClick={save} disabled={busy}>
             {t("common.save")}
           </Button>

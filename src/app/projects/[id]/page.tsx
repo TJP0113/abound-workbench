@@ -14,11 +14,22 @@ import { OutsourcingPanel } from "@/components/OutsourcingPanel";
 import { OrderFormsPanel } from "@/components/OrderFormsPanel";
 import { TaskActions } from "@/components/TaskBits";
 import { Button, Card, DueLabel, EmptyState, Icon, ServiceTag, StatusDot, TASK_STATUS_COLORS, cx } from "@/components/ui";
+import { DueQuick } from "@/components/DueQuick";
 import { useActions } from "@/lib/actions";
 import { EVENT_COLORS } from "@/lib/services";
 import { projectProgress, serviceProgressWithTasks, socialCycleProgress, taskTitle } from "@/lib/project-utils";
 import { formatDate, formatMonth, monthStr } from "@/lib/dates";
 import type { Project, ProjectService, Task } from "@/lib/types";
+
+/** 阶段编号：刚完成时 ✓ 轻轻弹出 */
+function TickMark({ done, n }: { done: boolean; n: number }) {
+  const [initial] = useState(done);
+  return (
+    <span key={String(done)} className={cx("inline-block", done && !initial && "animate-tick")}>
+      {done ? "✓" : n}
+    </span>
+  );
+}
 
 function StageTrack({ project, svc, index }: { project: Project; svc: ProjectService; index: number }) {
   const { t, stage, member, isAdmin } = useAuth();
@@ -79,7 +90,7 @@ function StageTrack({ project, svc, index }: { project: Project; svc: ProjectSer
                     color: now ? "#EC1C24" : done ? "#fff" : "#57524C",
                   }}
                 >
-                  {done ? "✓" : i + 1}
+                  <TickMark done={done} n={i + 1} />
                 </span>
                 <span className={cx("text-[12px]", now ? "text-white/85" : "text-muted")}>
                   {t(done ? "proj.stageState.done" : now ? "proj.stageState.now" : "proj.stageState.todo")}
@@ -170,7 +181,9 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
         )}
       </button>
       <span className="text-[13px] text-ink-2 w-[110px] truncate">{task.assigneeEmails.map(memberName).join("、") || "—"}</span>
-      <DueLabel date={task.due} done={done} className="text-[13px] w-[96px] text-right" />
+      <span className="w-[116px] flex justify-end">
+        <DueQuick task={task} className="text-[13px]" />
+      </span>
       <div className="w-full sm:w-auto">
         <TaskActions task={task} />
       </div>
@@ -181,7 +194,7 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
 export default function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { t, lang, isAdmin } = useAuth();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const { projectById, tasks, events, memberName, trash } = useData();
   const { deleteProject, restoreProject } = useActions();
   const [duplicating, setDuplicating] = useState(false);
@@ -272,8 +285,15 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
                 style={{ background: "rgba(255,255,255,.18)" }}
                 onClick={async () => {
                   if (!(await confirm({ title: project.name, message: t("proj.deleteConfirm"), confirmLabel: t("common.delete"), danger: true }))) return;
-                  await deleteProject(project.id);
+                  try {
+                    await deleteProject(project.id);
+                  } catch (e) {
+                    console.error(e);
+                    toast(t("err.permission"));
+                    return;
+                  }
                   router.push("/projects");
+                  toast(t("toast.trashed"), "success", { label: t("common.undo"), onClick: () => restoreProject(project.id).catch(() => toast(t("err.generic"))) });
                 }}
               >
                 <Icon name="trash" size={16} />
