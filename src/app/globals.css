@@ -105,9 +105,16 @@ select.field {
     html,
     body {
       overflow-x: clip;
-      overscroll-behavior-x: none;
+      overscroll-behavior: none;
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
+    }
+    /* 拉过头时露出的底色与顶栏、底部导航同为深色，不会出现一截浅色 */
+    html {
+      background: var(--color-nav);
+    }
+    body {
+      min-height: 100dvh;
     }
     body,
     dialog {

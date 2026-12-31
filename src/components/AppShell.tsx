@@ -329,7 +329,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-20 grid bg-nav rounded-t-[22px] px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,.12)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 grid bg-nav rounded-t-[22px] px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,.12)] after:absolute after:top-full after:inset-x-0 after:h-24 after:bg-nav"
         style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
       >
         {mobileItems.map((n) => {
