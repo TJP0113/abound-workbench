@@ -189,14 +189,14 @@ export function Modal({
       }}
       className={cx(
         side
-          ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 animate-drawer-in"
-          : "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)]",
-        !side && (wide ? "max-w-[860px]" : "max-w-[560px]")
+          ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 max-md:max-w-none max-md:animate-sheet-in md:animate-drawer-in"
+          : "p-0 border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 max-md:m-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:animate-sheet-in md:m-auto md:rounded-[24px] md:w-[calc(100%-32px)] md:max-h-[calc(100vh-48px)]",
+        !side && (wide ? "md:max-w-[860px]" : "md:max-w-[560px]")
       )}
     >
       {open && (
-        <div className={cx("flex flex-col", side ? "h-full" : "max-h-[calc(100vh-48px)]")}>
-          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
+        <div className={cx("flex flex-col", side ? "h-full" : "max-h-[92dvh] md:max-h-[calc(100vh-48px)]")}>
+          <div className={cx("flex items-center justify-between gap-4 px-5 md:px-6 pb-3", side ? "pt-[max(20px,env(safe-area-inset-top))]" : "pt-5")}>
             <h2 className="m-0 text-[18px] font-bold">{title}</h2>
             <button
               type="button"
@@ -207,8 +207,8 @@ export function Modal({
               <Icon name="x" />
             </button>
           </div>
-          <div className={cx("px-6 pb-4 overflow-y-auto flex flex-col gap-4", side && "flex-1 min-h-0")}>{children}</div>
-          {footer && <div className="px-6 py-4 border-t border-line-soft flex flex-wrap justify-end gap-2">{footer}</div>}
+          <div className={cx("px-5 md:px-6 pb-4 overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col gap-4", side && "flex-1 min-h-0", !footer && "max-md:pb-[max(16px,env(safe-area-inset-bottom))]")}>{children}</div>
+          {footer && <div className="px-5 md:px-6 pt-4 pb-4 max-md:pb-[max(16px,env(safe-area-inset-bottom))] border-t border-line-soft flex flex-wrap justify-end gap-2">{footer}</div>}
         </div>
       )}
     </dialog>
@@ -342,7 +342,7 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "min-h-[40px] md:min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer",
+            "min-h-[40px] md:min-h-[34px] px-3 md:px-4 rounded-full text-[13px] cursor-pointer",
             o.value === value ? "bg-white text-ink font-semibold shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "text-[#57524C]"
           )}
         >

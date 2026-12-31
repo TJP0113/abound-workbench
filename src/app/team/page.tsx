@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
-import { Avatar, Button, Card, Field, Icon, Modal, PageHeader, Pill } from "@/components/ui";
+import { Avatar, Button, Card, Field, Icon, Modal, PageHeader, Pill, cx } from "@/components/ui";
 import { useActions } from "@/lib/actions";
 import type { Member, Role } from "@/lib/types";
 
@@ -95,6 +95,18 @@ export default function TeamPage() {
   const { members, tasks } = useData();
   const [form, setForm] = useState<{ member?: Member } | null>(null);
 
+  const openCount = (email: string) => tasks.filter((x) => x.status !== "done" && x.assigneeEmails.includes(email)).length;
+  const rolePill = (m: Member) =>
+    m.active ? (
+      <Pill bg={m.role === "admin" ? "#E9ECFB" : "#EDEDEA"} fg={m.role === "admin" ? "#2D45C8" : "#3A3C40"}>
+        {t(`role.${m.role}`)}
+      </Pill>
+    ) : (
+      <Pill bg="#EDEDEA" fg="#5F6166">
+        {t("team.inactive")}
+      </Pill>
+    );
+
   if (!isAdmin) return <Card>{t("err.permission")}</Card>;
 
   return (
@@ -111,7 +123,35 @@ export default function TeamPage() {
           </>
         }
       />
-      <div className="bg-card rounded-[24px] overflow-x-auto">
+      {/* 手机：名片列表，点一下编辑 */}
+      <ul className="md:hidden list-none m-0 p-0 bg-card rounded-[24px] overflow-hidden">
+        {members.map((m) => (
+          <li key={m.email} className="border-b border-[#F0F0EC] last:border-b-0">
+            <button
+              type="button"
+              onClick={() => setForm({ member: m })}
+              className={cx("w-full px-4 py-3.5 flex items-center gap-3 text-left cursor-pointer", !m.active && "opacity-60")}
+            >
+              <Avatar name={m.name} email={m.email} size={40} />
+              <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                <span className="text-[15px] font-medium truncate">
+                  {m.name}
+                  {m.email === me?.email && <span className="text-faint font-normal">{t("team.self")}</span>}
+                </span>
+                <span className="text-[12px] text-muted truncate">{m.email}</span>
+                <span className="text-[12px] text-muted break-words">
+                  {[m.title, m.skills, `${t("team.openTasks")} ${openCount(m.email)}`].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              {rolePill(m)}
+              <span className="text-faint flex-none">
+                <Icon name="right" size={16} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="max-md:hidden bg-card rounded-[24px] overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-[14px]">
           <thead>
             <tr className="text-left text-muted text-[12px]">
@@ -136,20 +176,12 @@ export default function TeamPage() {
                 </td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC] text-ink-2">{m.email}</td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC]">
-                  {m.active ? (
-                    <Pill bg={m.role === "admin" ? "#E9ECFB" : "#EDEDEA"} fg={m.role === "admin" ? "#2D45C8" : "#3A3C40"}>
-                      {t(`role.${m.role}`)}
-                    </Pill>
-                  ) : (
-                    <Pill bg="#EDEDEA" fg="#5F6166">
-                      {t("team.inactive")}
-                    </Pill>
-                  )}
+                  {rolePill(m)}
                 </td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC] text-ink-2">{m.title || "—"}</td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC] text-ink-2">{m.skills || "—"}</td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC] font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-                  {tasks.filter((x) => x.status !== "done" && x.assigneeEmails.includes(m.email)).length}
+                  {openCount(m.email)}
                 </td>
                 <td className="px-4 py-3 border-b border-[#F0F0EC] text-right">
                   <Button size="sm" onClick={() => setForm({ member: m })}>

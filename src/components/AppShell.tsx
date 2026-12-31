@@ -23,7 +23,7 @@ function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path.startsWith(href);
 }
 
-export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolean }) {
+export function LangToggle({ dark }: { dark?: boolean }) {
   const { lang, setLang } = useAuth();
   return (
     <div
@@ -39,7 +39,7 @@ export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolea
           onClick={() => setLang(l)}
           className={cx(
             "rounded-full font-semibold cursor-pointer",
-            compact ? "px-3 text-[12px]" : "px-3.5 text-[12.5px]",
+            "px-3.5 text-[12.5px]",
             lang === l ? (dark ? "bg-white text-ink" : "bg-ink text-white") : dark ? "text-[#C9CAD0]" : "text-muted"
           )}
         >
@@ -174,7 +174,7 @@ function PageSkeleton({ label }: { label: string }) {
 }
 
 function FullScreenMessage({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center p-6 text-[14px] text-muted">{children}</div>;
+  return <div className="min-h-dvh flex items-center justify-center p-6 text-[14px] text-muted">{children}</div>;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -215,7 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const backupDue = isAdmin && Date.now() - lastBackup > 30 * 86400000;
 
   return (
-    <div className="min-h-screen bg-paper md:bg-frame md:p-3">
+    <div className="min-h-dvh bg-paper md:bg-frame md:p-3">
       <div className="md:flex md:gap-2.5 md:p-2.5 md:rounded-[32px] md:bg-nav md:min-h-[calc(100vh-24px)]">
         <nav
           aria-label="Main"
@@ -279,14 +279,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        <div className="flex-1 min-w-0 pb-[96px] md:pb-0 md:bg-paper md:rounded-[26px]">
-          <div className="md:hidden sticky top-0 z-20 bg-nav text-white pl-4 pr-2.5 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 flex items-center gap-2 rounded-b-[22px]">
+        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 md:bg-paper md:rounded-[26px]">
+          <div className="md:hidden sticky top-0 z-20 bg-nav text-white pl-4 pr-2.5 pt-[max(6px,env(safe-area-inset-top))] pb-1.5 flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[24px] w-auto mr-auto" />
-            <LangToggle dark compact />
             <NotificationBell dark />
           </div>
-          <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
+          <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-6 md:pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
             {loaded ? children : <PageSkeleton label={t("common.loading")} />}
           </main>
         </div>
@@ -294,7 +293,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Mobile"
-        className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-20 grid bg-nav rounded-[24px] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,.25)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 grid bg-nav rounded-t-[22px] px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,.12)]"
         style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
       >
         {mobileItems.map((n) => {
@@ -304,6 +303,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               aria-current={active ? "page" : undefined}
+              onClick={(e) => {
+                // 已在这一页：再点一次回到顶部
+                if (path !== n.href) return;
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
               className={cx(
                 "min-h-[50px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 no-underline text-[12px] font-medium",
                 active ? "bg-brand text-white" : "text-[#A39D95] hover:text-white"

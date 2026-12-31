@@ -310,7 +310,7 @@ function TasksInner() {
 
       {/* 顶部筛选条（与项目页同款）：第一条为任务类型，第二条为搜索与负责人 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 max-md:flex-wrap md:overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
           {(
             [
               ["all", t("common.all"), null],
@@ -352,10 +352,10 @@ function TasksInner() {
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
-          <label className="flex items-center max-md:w-[44%]">
+          <label className="flex items-center max-md:w-[52%]">
             <span className="sr-only">{t("task.assigneeFilter")}</span>
             <select
-              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[160px] !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[160px] !rounded-full !pl-3 md:!pl-4 !bg-well !border-transparent text-[13px]"
               value={who}
               onChange={(e) => setWho(e.target.value)}
             >
@@ -418,7 +418,7 @@ function TasksInner() {
       )}
 
       {/* 手机：用标签切换状态，一次只看一栏；拖动卡片到标签上即可更改状态 */}
-      <div role="tablist" aria-label={t("proj.status")} className="md:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none]">
+      <div role="tablist" aria-label={t("proj.status")} className="md:hidden grid grid-cols-5 gap-1 p-1 bg-card rounded-[18px]">
         {COLUMNS.map((col) => {
           const n = filtered.filter((x) => x.status === col).length;
           const on = mobileCol === col;
@@ -431,14 +431,16 @@ function TasksInner() {
               aria-selected={on}
               onClick={() => setMobileCol(col)}
               className={cx(
-                "flex-none h-9 pl-3 pr-2 rounded-full text-[13px] font-medium flex items-center gap-1.5 border cursor-pointer transition-shadow",
-                on ? "bg-brand text-white border-transparent" : "bg-white text-ink-2 border-line",
+                "min-w-0 min-h-[52px] px-0.5 rounded-[14px] text-[12px] font-medium flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-shadow",
+                on ? "bg-brand text-white" : "text-ink-2",
                 hot(col) && "ring-2 ring-accent ring-offset-2 ring-offset-paper"
               )}
             >
-              <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: TASK_STATUS_COLORS[col][2] }} />
-              {t(col === "done" ? "status.taskDone" : `status.${col}`)}
-              <span className={cx("min-w-[22px] h-[22px] px-1 rounded-full text-[11px] font-semibold flex items-center justify-center", on ? "bg-white/20" : "bg-paper")}>{n}</span>
+              <span className="flex items-center gap-1 text-[15px] font-bold leading-tight">
+                <span aria-hidden="true" className={cx("w-1.5 h-1.5 rounded-full", on && "ring-1 ring-white")} style={{ background: TASK_STATUS_COLORS[col][2] }} />
+                {n}
+              </span>
+              <span className="max-w-full text-center leading-tight">{t(col === "done" ? "status.taskDone" : `status.${col}`)}</span>
             </button>
           );
         })}

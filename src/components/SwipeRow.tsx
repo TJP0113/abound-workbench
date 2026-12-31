@@ -40,7 +40,7 @@ export function SwipeRow({
         aria-hidden={!open}
         onClick={onDelete}
         className="absolute inset-y-0 right-0 flex flex-col items-center justify-center gap-1 bg-[#C42B2B] text-white text-[13px] font-medium cursor-pointer"
-        style={{ width: ACTION_W }}
+        style={{ width: ACTION_W, visibility: offset === 0 ? "hidden" : "visible", transition: offset === 0 ? "visibility 0s .2s" : "none" }}
       >
         <Icon name="trash" size={18} />
         {deleteLabel}
@@ -68,12 +68,14 @@ export function SwipeRow({
               start.current = null; // 垂直滚动，不处理
               return;
             }
-            if (Math.abs(mx) < 8) return;
+            // 要明显横向滑动才跟手，上下滚动时列表不会左右晃动
+            if (Math.abs(mx) < 14 || Math.abs(mx) < Math.abs(my) * 1.5) return;
+            if (!open && mx > 0) return;
             dragging.current = true;
             moved.current = true;
             e.currentTarget.setPointerCapture(e.pointerId);
           }
-          setDx(Math.max(-ACTION_W - 24, Math.min(0, s.base + mx)));
+          setDx(Math.max(-ACTION_W, Math.min(0, s.base + mx)));
         }}
         onPointerUp={() => {
           if (dragging.current && dx !== null) onOpenChange(dx < -ACTION_W / 2);

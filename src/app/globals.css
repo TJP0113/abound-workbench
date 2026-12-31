@@ -99,6 +99,66 @@ select.field {
 }
 }
 
+/* 手机：像 app 一样只能上下滑动，不左右晃动、不会因点输入框而放大 */
+@layer base {
+  @media (max-width: 767px) {
+    html,
+    body {
+      overflow-x: clip;
+      overscroll-behavior-x: none;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    body,
+    dialog {
+      touch-action: pan-y;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 弹窗打开时，后面的页面不跟着滚动 */
+    html:has(dialog[open]) {
+      overflow: hidden;
+    }
+    /* iPhone 会在字体小于 16px 的输入框获得焦点时放大整页 */
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+    /* iOS 的日期 / 时间框有固定宽度，会撑出画面 */
+    input[type="date"],
+    input[type="time"],
+    input[type="month"],
+    input[type="datetime-local"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    button,
+    nav a {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    button:not(:disabled):active,
+    nav a:active {
+      opacity: 0.7;
+    }
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@utility animate-sheet-in {
+  animation: sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(100%);

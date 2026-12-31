@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useFeedback } from "@/components/Feedback";
@@ -85,6 +86,17 @@ function SettingsInner() {
           {t("nav.signOut")}
         </Button>
       </Card>
+
+      {/* 手机底部导航没有「员工」，从这里进入 */}
+      {isAdmin && (
+        <Link href="/team" className="md:hidden bg-card rounded-[24px] px-5 min-h-[60px] flex items-center gap-3 no-underline text-ink text-[15px] font-medium">
+          <Icon name="team" />
+          <span className="flex-1">{t("nav.team")}</span>
+          <span className="text-faint">
+            <Icon name="right" size={16} />
+          </span>
+        </Link>
+      )}
 
       <PushCard />
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
@@ -210,8 +210,12 @@ function BoardView({ projects }: { projects: Project[] }) {
         </label>
         <span className="text-[12px] text-faint">{t("proj.boardHint")}</span>
       </div>
-      <div className="overflow-x-auto pb-2">
-        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))`, minWidth: columns.length * 212 }}>
+      {/* 手机：各阶段上下排列；电脑：横向看板 */}
+      <div className="md:overflow-x-auto md:pb-2">
+        <div
+          className="flex flex-col md:grid gap-3 md:min-w-[var(--board-w)] md:[grid-template-columns:var(--board-cols)]"
+          style={{ "--board-cols": `repeat(${columns.length}, minmax(200px, 1fr))`, "--board-w": `${columns.length * 212}px` } as CSSProperties}
+        >
           {columns.map((col) => {
             const list = cards.filter(({ s }) => colOf(s) === col);
             return (
@@ -219,7 +223,7 @@ function BoardView({ projects }: { projects: Project[] }) {
                 key={col}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => drop(col)}
-                className="bg-[#E9E6E1] rounded-[20px] p-2.5 flex flex-col gap-2 min-h-[160px]"
+                className="bg-[#E9E6E1] rounded-[20px] p-2.5 flex flex-col gap-2 md:min-h-[160px]"
               >
                 <h2 className="m-0 px-1.5 py-1 text-[13px] font-bold flex justify-between">
                   <span>{col === "__done" ? t("proj.allDone") : stage(col)}</span>
@@ -269,13 +273,14 @@ function TimelineView({ projects }: { projects: Project[] }) {
   const s = parseDate(start);
   for (let m = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 1)); daysBetween(start, m.toISOString().slice(0, 10)) < total; m.setUTCMonth(m.getUTCMonth() + 1))
     ticks.push(m.toISOString().slice(0, 10));
+  const tickStep = Math.ceil(ticks.length / 4); // 手机较窄：最多显示约 4 个月份
 
   return (
-    <div className="bg-card rounded-[24px] overflow-x-auto">
-      <div className="min-w-[900px] p-5 flex flex-col gap-1">
-        <div className="relative h-6 ml-[220px] text-[12px] text-muted">
-          {ticks.map((d) => (
-            <span key={d} className="absolute -translate-x-1/2" style={{ left: pos(d) }}>
+    <div className="bg-card rounded-[24px] md:overflow-x-auto">
+      <div className="md:min-w-[900px] p-4 md:p-5 flex flex-col gap-3 md:gap-1">
+        <div className="relative h-6 md:ml-[220px] text-[12px] text-muted">
+          {ticks.map((d, i) => (
+            <span key={d} className={cx("absolute -translate-x-1/2 whitespace-nowrap", (i % tickStep !== 0 || daysBetween(start, d) / total > 0.92 || daysBetween(start, d) / total < 0.08) && "max-md:hidden")} style={{ left: pos(d) }}>
               {formatDate(d, lang)}
             </span>
           ))}
@@ -284,17 +289,18 @@ function TimelineView({ projects }: { projects: Project[] }) {
           const st = p.startDate && p.startDate <= p.dueDate ? p.startDate : addDays(p.dueDate, -1);
           const color = SERVICE_COLORS[p.services[0]?.type ?? "brand"];
           return (
-            <div key={p.id} className="flex items-center gap-0 h-10">
-              <Link href={`/projects/${p.id}`} className="w-[220px] flex-none pr-3 text-[13px] text-ink no-underline truncate hover:underline">
-                {p.name}
+            <div key={p.id} className="flex flex-col md:flex-row md:items-center gap-1 md:gap-0 md:h-10">
+              <Link href={`/projects/${p.id}`} className="md:w-[220px] flex-none md:pr-3 text-[13px] text-ink no-underline hover:underline flex justify-between gap-3 min-w-0">
+                <span className="truncate">{p.name}</span>
+                <span className="md:hidden flex-none text-muted">{formatDate(p.dueDate, lang)}</span>
               </Link>
-              <div className="relative flex-1 h-full border-l border-line-soft">
+              <div className="relative h-7 md:h-full md:flex-1 border-l border-line-soft">
                 {ticks.map((d) => (
                   <span key={d} aria-hidden="true" className="absolute top-0 bottom-0 border-l border-line-soft" style={{ left: pos(d) }} />
                 ))}
                 <span aria-hidden="true" className="absolute top-0 bottom-0 border-l-2 border-accent" style={{ left: pos(today) }} />
                 <div
-                  className="absolute top-2 h-6 rounded-md px-2 text-[11px] font-medium flex items-center overflow-hidden whitespace-nowrap"
+                  className="absolute top-1.5 h-4 md:top-2 md:h-6 rounded-md md:px-2 text-[11px] font-medium flex items-center overflow-hidden whitespace-nowrap"
                   style={{
                     left: pos(st),
                     width: `max(8px, calc(${pos(addDays(p.dueDate, 1))} - ${pos(st)}))`,
@@ -304,7 +310,7 @@ function TimelineView({ projects }: { projects: Project[] }) {
                   }}
                   title={`${formatDate(st, lang)} – ${formatDate(p.dueDate, lang)}`}
                 >
-                  {formatDate(p.dueDate, lang)}
+                  <span className="max-md:hidden">{formatDate(p.dueDate, lang)}</span>
                 </div>
               </div>
             </div>
@@ -362,7 +368,7 @@ export default function ProjectsPage() {
 
       {/* 顶部工具栏：第一条为服务类型，第二条为搜索、状态、视图与回收站 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("proj.services")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+        <div role="group" aria-label={t("proj.services")} className="flex gap-1 max-md:flex-wrap md:overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
           {(["all", ...SERVICE_TYPES] as const).map((s) => {
             const on = svc === s;
             return (
@@ -372,7 +378,7 @@ export default function ProjectsPage() {
                 aria-pressed={on}
                 onClick={() => setSvc(s)}
                 className={cx(
-                  "h-9 px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
+                  "h-9 px-3 md:px-3.5 rounded-full text-[13px] font-medium cursor-pointer flex items-center gap-2 transition-colors",
                   on ? "bg-brand text-white shadow-[0_4px_10px_rgba(236,28,36,.2)]" : "text-ink-2 hover:bg-well"
                 )}
               >
@@ -405,7 +411,7 @@ export default function ProjectsPage() {
           <label className="flex items-center max-md:order-4 max-md:flex-1 max-md:min-w-0">
             <span className="sr-only">{t("proj.status")}</span>
             <select
-              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto !rounded-full !pl-3 md:!pl-4 !bg-well !border-transparent text-[13px]"
               value={status}
               onChange={(e) => setStatus(e.target.value as typeof status)}
             >
