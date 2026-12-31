@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { collection, onSnapshot, query, where, type Query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useTaskOverlay } from "@/lib/taskOverlay";
 import type { AppNotification, CalEvent, Member, Project, Task } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
 
@@ -77,13 +78,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [ready, email]
   );
 
+  const overlay = useTaskOverlay();
+
   const value = useMemo<Data>(() => {
     const members = membersRaw.map((m) => ({ ...m, email: m.id })).sort((a, b) => a.name.localeCompare(b.name));
     const byEmail = new Map(members.map((m) => [m.email, m]));
     const projects = projectsAll.filter((p) => !p.deletedAt);
     const trash = projectsAll.filter((p) => p.deletedAt).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
     const trashed = new Set(trash.map((p) => p.id));
-    const tasks = tasksAll.filter((t) => !t.projectId || !trashed.has(t.projectId));
+    const tasks = tasksAll.filter((t) => !t.projectId || !trashed.has(t.projectId)).map((t) => (overlay[t.id] ? { ...t, ...overlay[t.id] } : t));
     const byId = new Map(projects.map((p) => [p.id, p]));
     return {
       loaded: mLoaded && pLoaded && tLoaded && eLoaded,
@@ -96,7 +99,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       memberName: (e) => byEmail.get(e)?.name || e.split("@")[0],
       projectById: (id) => byId.get(id),
     };
-  }, [membersRaw, projectsAll, tasksAll, events, notifsRaw, mLoaded, pLoaded, tLoaded, eLoaded]);
+  }, [membersRaw, projectsAll, tasksAll, events, notifsRaw, overlay, mLoaded, pLoaded, tLoaded, eLoaded]);
 
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { DueQuick } from "@/components/DueQuick";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { TaskForm } from "@/components/TaskForm";
@@ -29,7 +30,7 @@ function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: 
 
 export default function Dashboard() {
   const { t, lang, member, isAdmin, stage } = useAuth();
-  const { tasks, projects, events, members } = useData();
+  const { tasks, projects, events, members, memberName } = useData();
   const [range, setRange] = useState<"today" | "week">("today");
   const [open, setOpen] = useState<Task | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
@@ -78,7 +79,7 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center gap-2.5">
           <TopBar />
           {isAdmin && (
-            <Button variant="primary" onClick={() => setCreatingProject(true)}>
+            <Button className="max-md:hidden" variant="primary" onClick={() => setCreatingProject(true)}>
               <Icon name="plus" size={16} />
               {t("proj.new")}
             </Button>
@@ -107,10 +108,10 @@ export default function Dashboard() {
               </div>
               {isAdmin && (
                 <div className="flex gap-5 text-[12px] text-muted mt-1">
-                  <Link href="/tasks" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
+                  <Link href="/tasks?only=overdue" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
                     {t("dash.overdueTasks")} <b className={overdueTasks.length ? "text-danger" : "text-ink"}>{overdueTasks.length}</b>
                   </Link>
-                  <Link href="/tasks" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
+                  <Link href="/tasks?only=review" className="no-underline text-muted hover:text-ink inline-flex items-center gap-1 min-h-11 md:min-h-8">
                     {t("dash.toReview")} <b className="text-ink">{toReview.length}</b>
                   </Link>
                 </div>
@@ -127,6 +128,31 @@ export default function Dashboard() {
               </div>
             </div>
           </section>
+
+          {isAdmin && toReview.length > 0 && (
+            <Card className="max-md:order-3 flex flex-col gap-3">
+              <SectionTitle aside={<Link href="/tasks?only=review" className="text-[12px] font-semibold text-muted no-underline inline-flex items-center min-h-10 px-2 -mx-2 -my-2">{t("common.viewAll")}</Link>}>
+                {t("dash.toReview")} {toReview.length}
+              </SectionTitle>
+              {[...toReview]
+                .sort((a, b) => a.due.localeCompare(b.due))
+                .slice(0, 5)
+                .map((x) => (
+                  <div key={x.id} data-task-card={x.id} className="flex flex-col gap-2 p-3.5 rounded-[16px] bg-well">
+                    <div className="flex justify-between gap-2">
+                      <button type="button" onClick={() => setOpen(x)} className="text-left text-[14px] font-medium cursor-pointer py-1.5 -my-1.5 min-w-0 break-words">
+                        {taskTitle(x, lang)}
+                      </button>
+                      <DueLabel date={x.due} className="text-[12px] flex-none" />
+                    </div>
+                    <span className="text-[12px] text-muted">
+                      {[x.projectName, x.assigneeEmails.map(memberName).join("、")].filter(Boolean).join(" · ")}
+                    </span>
+                    <TaskActions task={x} />
+                  </div>
+                ))}
+            </Card>
+          )}
 
           {isAdmin && (
             <Card className="max-md:order-7 flex flex-col gap-4">
@@ -201,7 +227,7 @@ export default function Dashboard() {
           </div>
           {shown.length === 0 && <EmptyState>{t("dash.noTasks")}</EmptyState>}
           {shown.slice(0, 12).map((x) => (
-            <div key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-x-3 gap-y-2 items-center px-5 py-3 border-b border-[#F5F3F0]">
+            <div key={x.id} data-task-card={x.id} className="grid bg-card grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[minmax(0,1fr)_110px_96px_150px] gap-x-3 gap-y-2 items-center px-5 py-3 border-b border-[#F5F3F0]">
               <div className="min-w-0 flex flex-col gap-1">
                 <button type="button" onClick={() => setOpen(x)} className="text-left text-[13.5px] font-medium cursor-pointer truncate py-1.5 -my-1.5">
                   {taskTitle(x, lang)}
@@ -214,7 +240,9 @@ export default function Dashboard() {
                   {x.projectName && <span className="truncate min-w-0">{x.projectName}</span>}
                 </div>
               </div>
-              <DueLabel date={x.due} className="text-[12px] whitespace-nowrap self-start @2xl:self-center" />
+              <span className="self-start @2xl:self-center">
+                <DueQuick task={x} className="text-[12px]" />
+              </span>
               <span className="hidden @2xl:block">
                 <StatusDot dot={TASK_STATUS_COLORS[x.status][2]}>{taskStatusLabel(x.status)}</StatusDot>
               </span>

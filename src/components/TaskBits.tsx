@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
-import { useFeedback } from "./Feedback";
-import { Button, Field, Modal, ServiceTag } from "./ui";
-import { useActions } from "@/lib/actions";
+import { Button, Field, Modal, ModalCancel, ServiceTag } from "./ui";
+import { useTaskMoves } from "@/lib/useTaskMoves";
 import type { Task } from "@/lib/types";
 
 /** 按角色与状态显示的任务操作：开始 / 提交审核 / 批准 / 打回 */
 export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "md" }) {
-  const { t, isAdmin, member, api } = useAuth();
-  const { toast } = useFeedback();
-  const { setTaskStatus } = useActions();
+  const { t, isAdmin, member } = useAuth();
+  const moves = useTaskMoves();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,26 +17,8 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
 
   const go = async (s: Task["status"], n?: string) => {
     setBusy(true);
-    try {
-      await setTaskStatus(task, s, n);
-    } catch (e) {
-      console.error(e);
-      toast(t("err.permission"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const completeRoutine = async () => {
-    setBusy(true);
-    try {
-      await api("/api/routine/complete", { id: task.id });
-    } catch (e) {
-      console.error(e);
-      toast(t("err.permission"));
-    } finally {
-      setBusy(false);
-    }
+    await moves.move(task, s, n);
+    setBusy(false);
   };
 
   const buttons: React.ReactNode[] = [];
@@ -51,7 +31,7 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
           </Button>
         );
       buttons.push(
-        <Button key="done" size={size} variant="dark" disabled={busy} onClick={completeRoutine} className="flex-1">
+        <Button key="done" size={size} variant="dark" disabled={busy} onClick={() => moves.complete(task)} className="flex-1">
           {t("task.complete")}
         </Button>
       );
@@ -91,17 +71,18 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
         <Modal
           open
           onClose={() => setRejecting(false)}
+          dirty={!!note.trim() && !busy}
           title={t("task.rejectTitle")}
           footer={
             <>
-              <Button onClick={() => setRejecting(false)}>{t("common.cancel")}</Button>
+              <ModalCancel />
               <Button
                 variant="danger"
                 disabled={!note.trim() || busy}
                 onClick={async () => {
-                  await go("revise", note.trim());
                   setRejecting(false);
                   setNote("");
+                  await go("revise", note.trim());
                 }}
               >
                 {t("task.reject")}
@@ -110,7 +91,7 @@ export function TaskActions({ task, size = "sm" }: { task: Task; size?: "sm" | "
           }
         >
           <Field label={t("task.reviewNote")} hint={t("task.reviewNoteHint")} required>
-            <textarea className="field" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
+            <textarea className="field" value={note} onChange={(e) => setNote(e.target.value)} data-autofocus />
           </Field>
         </Modal>
       )}

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
-import { Button, Field, Modal } from "./ui";
+import { Button, Field, Modal, ModalCancel, useDirty } from "./ui";
 import { useActions } from "@/lib/actions";
+import { goFromModal } from "@/lib/modalHistory";
 import type { Project } from "@/lib/types";
 
 export function DuplicateProject({ project, onClose }: { project: Project; onClose: () => void }) {
@@ -13,6 +14,7 @@ export function DuplicateProject({ project, onClose }: { project: Project; onClo
   const router = useRouter();
   const [name, setName] = useState(`${project.name}${t("dup.suffix")}`);
   const [withForms, setWithForms] = useState(true);
+  const dirty = useDirty([name, withForms]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -23,7 +25,7 @@ export function DuplicateProject({ project, onClose }: { project: Project; onClo
     try {
       const id = await duplicateProject(project, name.trim(), withForms);
       onClose();
-      router.push(`/projects/${id}`);
+      goFromModal(router, `/projects/${id}`);
     } catch (e) {
       console.error(e);
       setErr(t("err.generic"));
@@ -35,11 +37,12 @@ export function DuplicateProject({ project, onClose }: { project: Project; onClo
     <Modal
       open
       onClose={onClose}
+      dirty={dirty}
       title={t("dup.title")}
       footer={
         <>
           {err && <span className="mr-auto self-center text-[13px] text-danger">{err}</span>}
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <ModalCancel />
           <Button variant="primary" disabled={busy || !name.trim()} onClick={go}>
             {busy ? t("dup.working") : t("dup.confirm")}
           </Button>

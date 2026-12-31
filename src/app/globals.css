@@ -99,6 +99,73 @@ select.field {
 }
 }
 
+/* 手机：像 app 一样只能上下滑动，不左右晃动、不会因点输入框而放大 */
+@layer base {
+  @media (max-width: 767px) {
+    html,
+    body {
+      overflow-x: clip;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    /* 拉过头时露出的底色与顶栏、底部导航同为深色，不会出现一截浅色 */
+    html {
+      background: var(--color-nav);
+    }
+    body {
+      min-height: 100dvh;
+    }
+    body,
+    dialog {
+      touch-action: pan-y;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 弹窗打开时，后面的页面不跟着滚动 */
+    html:has(dialog[open]) {
+      overflow: hidden;
+    }
+    /* iPhone 会在字体小于 16px 的输入框获得焦点时放大整页 */
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+    /* iOS 的日期 / 时间框有固定宽度，会撑出画面 */
+    input[type="date"],
+    input[type="time"],
+    input[type="month"],
+    input[type="datetime-local"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    button,
+    nav a {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    button:not(:disabled):active,
+    nav a:active {
+      opacity: 0.7;
+    }
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@utility animate-sheet-in {
+  animation: sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(100%);
@@ -137,6 +204,49 @@ select.field {
 }
 @utility animate-toast-in {
   animation: toast-in 0.2s ease-out;
+}
+
+/* 切换页面：很短的淡入（只改透明度，不影响固定定位） */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@utility animate-page-in {
+  animation: fade-in 0.15s ease-out;
+}
+@utility animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+
+/* 手机「＋」的选项依次升起 */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@utility animate-rise-in {
+  animation: rise-in 0.18s ease-out backwards;
+}
+
+/* 完成阶段的 ✓ */
+@keyframes tick {
+  0% {
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@utility animate-tick {
+  animation: tick 0.32s ease-out;
 }
 
 /* 载入占位卡片的微光 */

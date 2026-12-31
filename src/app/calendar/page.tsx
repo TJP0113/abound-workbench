@@ -10,6 +10,7 @@ import { Button, Icon, PageHeader, Segmented, cx } from "@/components/ui";
 import { EVENT_COLORS } from "@/lib/services";
 import { buildCalendarItems, itemsOnDay, type CalItem } from "@/lib/calendar-items";
 import { addDays, addMonths, formatDate, formatDateTime, formatMonth, monthStr, todayStr, weekStart, weekdayShort } from "@/lib/dates";
+import { useStickyState } from "@/lib/useStickyState";
 import { useGcalStatus } from "@/lib/useGcalStatus";
 import type { CalEvent, EventType } from "@/lib/types";
 
@@ -43,10 +44,10 @@ export default function CalendarPage() {
   const router = useRouter();
   const gcal = useGcalStatus();
   const today = todayStr();
-  const [view, setView] = useState<"month" | "week">("month");
+  const [view, setView] = useStickyState<"month" | "week">("cal.view", "month");
   const [month, setMonth] = useState(monthStr());
   const [week, setWeek] = useState(weekStart(today));
-  const [scope, setScope] = useState<"mine" | "all">("all");
+  const [scope, setScope] = useStickyState<"mine" | "all">("cal.scope", "all");
   const [form, setForm] = useState<{ event?: CalEvent; date?: string } | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [selDay, setSelDay] = useState(today); // 手机月视图：点选的日期
@@ -92,7 +93,7 @@ export default function CalendarPage() {
         actions={
           <>
             <TopBar />
-            <Button variant="primary" onClick={() => setForm({ date: today })}>
+            <Button className="max-md:hidden" variant="primary" onClick={() => setForm({ date: today })}>
               <Icon name="plus" size={16} />
               {t("cal.new")}
             </Button>

@@ -1,15 +1,18 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useFeedback } from "@/components/Feedback";
 import { useData } from "@/components/DataProvider";
 import { TopBar } from "@/components/AppShell";
 import { TaskForm } from "@/components/TaskForm";
+import { DueQuick } from "@/components/DueQuick";
 import { TaskActions, TaskKindTag } from "@/components/TaskBits";
 import { Avatar, Button, DueLabel, Icon, PRIORITY_COLORS, PageHeader, ProgressBar, TASK_STATUS_COLORS, cx } from "@/components/ui";
 import { useActions } from "@/lib/actions";
+import { useStickyState } from "@/lib/useStickyState";
+import { useTaskMoves } from "@/lib/useTaskMoves";
 import { taskTitle } from "@/lib/project-utils";
 import { addDays, todayStr, weekStart } from "@/lib/dates";
 import { useBoardDrag } from "@/lib/useBoardDrag";
@@ -31,6 +34,7 @@ function TaskCard({ task, onOpen, bind, dim, ghost }: { task: Task; onOpen: () =
   return (
     <article
       {...bind}
+      data-task-card={ghost ? undefined : task.id}
       className={cx(
         "bg-white rounded-[16px] p-3.5 flex flex-col gap-2.5 select-none cursor-grab active:cursor-grabbing [-webkit-touch-callout:none] transition-opacity",
         dim && "opacity-40",
@@ -66,7 +70,7 @@ function TaskCard({ task, onOpen, bind, dim, ghost }: { task: Task; onOpen: () =
           ))}
           <span className="truncate">{task.assigneeEmails.map(memberName).join("、")}</span>
         </div>
-        <DueLabel date={task.due} done={done} className="text-[12px]" />
+        {ghost ? <DueLabel date={task.due} done={done} className="text-[12px]" /> : <DueQuick task={task} tight className="text-[12px]" />}
       </div>
       {!ghost && <TaskActions task={task} />}
     </article>
@@ -195,18 +199,17 @@ function QuickAdd({ status }: { status: TaskStatus }) {
 }
 
 function TasksInner() {
-  const { t, lang, isAdmin, member, api } = useAuth();
-  const { toast } = useFeedback();
+  const { t, lang, isAdmin, member } = useAuth();
   const [loadOpen, setLoadOpen] = useState(false); // 手机上「本周工作量」默认收起
   const { tasks, members } = useData();
-  const { setTaskStatus } = useActions();
+  const moves = useTaskMoves();
   const params = useSearchParams();
-  const router = useRouter();
-  const [who, setWho] = useState<string>(isAdmin ? "all" : "mine");
+  const [who, setWho] = useStickyState<string>("tasks.who", isAdmin ? "all" : "mine");
   const [form, setForm] = useState<{ task?: Task; routine?: boolean } | null>(null);
-  const [mobileCol, setMobileCol] = useState<Task["status"]>("todo");
-  const [kind, setKind] = useState<"all" | "project" | "routine">("all");
-  const [q, setQ] = useState("");
+  const [mobileCol, setMobileCol] = useStickyState<TaskStatus>("tasks.col", "todo");
+  const [kind, setKind] = useStickyState<"all" | "project" | "routine">("tasks.kind", "all");
+  const [q, setQ] = useStickyState<string>("tasks.q", "");
+  const [only, setOnly] = useStickyState<"" | "review" | "overdue">("tasks.only", ""); // 从仪表盘的「待审核 / 逾期」进来
   const [showAllDone, setShowAllDone] = useState(false);
   const today = todayStr();
 
@@ -215,11 +218,29 @@ function TasksInner() {
     const id = params.get("task");
     if (!id) return;
     const tk = tasks.find((x) => x.id === id);
-    if (tk) setForm({ task: tk });
+    if (!tk) return;
+    // 先把网址改回 /tasks，返回时才不会又打开一次
+    window.history.replaceState(null, "", "/tasks");
+    setForm({ task: tk });
   }, [params, tasks]);
+
+  // 从仪表盘进来：只显示待审核或逾期的任务
+  useEffect(() => {
+    const v = params.get("only");
+    if (v !== "review" && v !== "overdue") return;
+    window.history.replaceState(null, "", "/tasks");
+    setOnly(v);
+    setWho("all");
+    setKind("all");
+    setQ("");
+    const first = v === "review" ? "review" : COLUMNS.find((c) => tasks.some((x) => x.status === c && c !== "done" && x.due < today));
+    if (first) setMobileCol(first);
+  }, [params, tasks, today, setOnly, setWho, setKind, setQ, setMobileCol]);
 
   // 先按负责人与搜索筛选（用于类型数量），再按类型
   const byWho = tasks.filter((x) => {
+    if (only === "review" && x.status !== "review") return false;
+    if (only === "overdue" && (x.status === "done" || x.due >= today)) return false;
     if (q && !`${taskTitle(x, lang)} ${x.projectName}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (who === "all") return true;
     if (who === "mine") return !!member && x.assigneeEmails.includes(member.email);
@@ -260,10 +281,10 @@ function TasksInner() {
     if (!canMove(tk, target)) return;
     if (tk.kind === "routine") {
       if (status === "done") {
-        await api("/api/routine/complete", { id: tk.id }).catch(() => toast(t("err.permission")));
+        moves.complete(tk);
         return;
       }
-      await setTaskStatus(tk, status).catch(() => toast(t("err.permission")));
+      await moves.move(tk, status);
       return;
     }
     // 打回需要填写修改要点，打开表单处理
@@ -271,14 +292,13 @@ function TasksInner() {
       setForm({ task: tk });
       return;
     }
-    await setTaskStatus(tk, status).catch(() => toast(t("err.permission")));
+    await moves.move(tk, status);
   };
 
   const { bind, view, swallowAfterDrag } = useBoardDrag<Task>(canMove, moveTask);
 
   const closeForm = () => {
     setForm(null);
-    if (params.get("task")) router.replace("/tasks");
   };
 
   const active = members.filter((m) => m.active);
@@ -294,11 +314,11 @@ function TasksInner() {
             <TopBar />
             {isAdmin && (
               <>
-                <Button onClick={() => setForm({ routine: true })}>
+                <Button className="max-md:hidden" onClick={() => setForm({ routine: true })}>
                   <Icon name="plus" size={16} />
                   {t("task.newRoutine")}
                 </Button>
-                <Button variant="primary" onClick={() => setForm({})}>
+                <Button className="max-md:hidden" variant="primary" onClick={() => setForm({})}>
                   <Icon name="plus" size={16} />
                   {t("task.new")}
                 </Button>
@@ -310,7 +330,7 @@ function TasksInner() {
 
       {/* 顶部筛选条（与项目页同款）：第一条为任务类型，第二条为搜索与负责人 */}
       <section aria-label={t("proj.filters")} className="bg-card rounded-[22px] p-1.5 flex flex-col">
-        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
+        <div role="group" aria-label={t("task.typeFilter")} className="flex gap-1 max-md:flex-wrap md:overflow-x-auto [scrollbar-width:none] [&>*]:flex-none p-1.5 -m-1.5 pb-2.5 -mb-2.5">
           {(
             [
               ["all", t("common.all"), null],
@@ -352,10 +372,10 @@ function TasksInner() {
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
-          <label className="flex items-center max-md:w-[44%]">
+          <label className="flex items-center max-md:w-[52%]">
             <span className="sr-only">{t("task.assigneeFilter")}</span>
             <select
-              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[160px] !rounded-full !px-4 !bg-well !border-transparent text-[13px]"
+              className="field !min-h-9 !h-9 !py-0 !w-full md:!w-auto md:min-w-[160px] !rounded-full !pl-3 md:!pl-4 !bg-well !border-transparent text-[13px]"
               value={who}
               onChange={(e) => setWho(e.target.value)}
             >
@@ -370,6 +390,17 @@ function TasksInner() {
             </select>
           </label>
         </div>
+        {only && (
+          <button
+            type="button"
+            onClick={() => setOnly("")}
+            className="self-start mt-1.5 min-h-9 pl-3.5 pr-2.5 rounded-full bg-accent-soft text-accent-dark text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            {t(`task.only.${only}`)}
+            <Icon name="x" size={14} />
+            <span className="sr-only">{t("task.only.clear")}</span>
+          </button>
+        )}
       </section>
 
       {isAdmin && (
@@ -418,7 +449,7 @@ function TasksInner() {
       )}
 
       {/* 手机：用标签切换状态，一次只看一栏；拖动卡片到标签上即可更改状态 */}
-      <div role="tablist" aria-label={t("proj.status")} className="md:hidden flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 [scrollbar-width:none]">
+      <div role="tablist" aria-label={t("proj.status")} className="md:hidden grid grid-cols-5 gap-1 p-1 bg-card rounded-[18px]">
         {COLUMNS.map((col) => {
           const n = filtered.filter((x) => x.status === col).length;
           const on = mobileCol === col;
@@ -431,14 +462,16 @@ function TasksInner() {
               aria-selected={on}
               onClick={() => setMobileCol(col)}
               className={cx(
-                "flex-none h-9 pl-3 pr-2 rounded-full text-[13px] font-medium flex items-center gap-1.5 border cursor-pointer transition-shadow",
-                on ? "bg-brand text-white border-transparent" : "bg-white text-ink-2 border-line",
+                "min-w-0 min-h-[52px] px-0.5 rounded-[14px] text-[12px] font-medium flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-shadow",
+                on ? "bg-brand text-white" : "text-ink-2",
                 hot(col) && "ring-2 ring-accent ring-offset-2 ring-offset-paper"
               )}
             >
-              <span aria-hidden="true" className={cx("w-2 h-2 rounded-full", on && "ring-2 ring-white")} style={{ background: TASK_STATUS_COLORS[col][2] }} />
-              {t(col === "done" ? "status.taskDone" : `status.${col}`)}
-              <span className={cx("min-w-[22px] h-[22px] px-1 rounded-full text-[11px] font-semibold flex items-center justify-center", on ? "bg-white/20" : "bg-paper")}>{n}</span>
+              <span className="flex items-center gap-1 text-[15px] font-bold leading-tight">
+                <span aria-hidden="true" className={cx("w-1.5 h-1.5 rounded-full", on && "ring-1 ring-white")} style={{ background: TASK_STATUS_COLORS[col][2] }} />
+                <span data-count className="inline-block">{n}</span>
+              </span>
+              <span className="max-w-full text-center leading-tight">{t(col === "done" ? "status.taskDone" : `status.${col}`)}</span>
             </button>
           );
         })}
@@ -468,7 +501,7 @@ function TasksInner() {
                     <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ background: TASK_STATUS_COLORS[col][2] }} />
                     {t(col === "done" ? "status.taskDone" : `status.${col}`)}
                   </h2>
-                  <span className="text-[13px] font-semibold text-[#4A4C51]" style={{ fontFamily: "var(--font-display)" }}>
+                  <span data-count className="text-[13px] font-semibold text-[#4A4C51]" style={{ fontFamily: "var(--font-display)" }}>
                     {total}
                   </span>
                 </div>

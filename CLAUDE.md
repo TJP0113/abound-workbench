@@ -39,6 +39,9 @@ DEMO=1 npx next dev -p 3100   # 演示模式：本地假资料（demo/），不�
 - **日期**：一律用 `src/lib/dates.ts`（`todayStr`、`addDays`、`weekStart`），不要用 `toISOString().slice(0,10)`（会差一天）。
 - **权限**：管理员（admin）与员工两种角色。员工只能改自己负责任务的 `status`、`subtasks`，以及给所在项目的任务加 `comments`。改了 `firestore.rules` 一定要提醒用户到 Firebase 控制台发布（或 `firebase deploy --only firestore:rules`），否则线上不生效。
 - **删除项目**是软删除（`deletedAt`），30 天后由每日任务永久删除；`DataProvider` 会把回收站里的项目及其任务过滤掉。
+- **任务快捷操作**（换状态、完成日常事务、改期、删除）一律走 `src/lib/useTaskMoves.ts`：会显示提示并可撤销；通知用 `defer()`（`src/lib/defer.ts`）延后约 5 秒才发，撤销后对方不会收到。
+- **弹窗**一律用 `Modal`：表单要传 `dirty={useDirty(f)}`，取消按钮用 `<ModalCancel />`，关闭前会询问未保存内容；返回键只关弹窗。从弹窗跳到别页用 `goFromModal()`（`src/lib/modalHistory.ts`），不要直接 `router.push`。
+- **筛选条件**用 `useStickyState`，返回页面时保留。
 - **图片**在浏览器压缩成 JPEG（≤700 KB）后以 base64 存进 Firestore（Spark 免费额度 1 GB）。
 - **机密**：不要在对话里要求或显示服务账号 JSON、Client secret 等；只放 Vercel 的 Secret 环境变量（清单见 `.env.example`）。
 - **Next.js 16**：先读 `node_modules/next/dist/docs/` 再写新 API（见 AGENTS.md）。
@@ -51,6 +54,7 @@ DEMO=1 npx next dev -p 3100   # 演示模式：本地假资料（demo/），不�
 - 下拉框箭头由全局 `select.field` 样式提供，不要另外加。
 - 编辑任务用右侧滑出面板（`<Modal side>`）；点负责人头像会在同一面板切换成成员视图（`TaskPersonView`），不要叠加第二层。
 - 窄卡片里的表格用容器查询（`@container` + `@2xl:`），不要用视窗断点，避免文字被挤压。
+- **手机版像 app**：只能上下滑动，不做左右滚动区（分类换行、看板与时间线改为上下排列、表格改成名片列表）；弹窗从底部滑出（`Modal` 已处理）；输入框字体至少 16px（`globals.css` 已统一），否则 iPhone 会自动放大画面。
 - 不能出现文字超出框、横向滚动或元素被裁切；手机宽度 390 时也要检查。
 
 ## Git 流程

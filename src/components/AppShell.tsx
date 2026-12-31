@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { useData } from "./DataProvider";
 import { Avatar, Icon, cx } from "./ui";
+import { GlobalSearch } from "./GlobalSearch";
+import { QuickCreate } from "./QuickCreate";
 import { useActions } from "@/lib/actions";
 import { formatDateTime } from "@/lib/dates";
 import { refreshPush } from "@/lib/push";
@@ -23,7 +25,7 @@ function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path.startsWith(href);
 }
 
-export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolean }) {
+export function LangToggle({ dark }: { dark?: boolean }) {
   const { lang, setLang } = useAuth();
   return (
     <div
@@ -39,7 +41,7 @@ export function LangToggle({ dark, compact }: { dark?: boolean; compact?: boolea
           onClick={() => setLang(l)}
           className={cx(
             "rounded-full font-semibold cursor-pointer",
-            compact ? "px-3 text-[12px]" : "px-3.5 text-[12.5px]",
+            "px-3.5 text-[12.5px]",
             lang === l ? (dark ? "bg-white text-ink" : "bg-ink text-white") : dark ? "text-[#C9CAD0]" : "text-muted"
           )}
         >
@@ -174,7 +176,7 @@ function PageSkeleton({ label }: { label: string }) {
 }
 
 function FullScreenMessage({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen flex items-center justify-center p-6 text-[14px] text-muted">{children}</div>;
+  return <div className="min-h-dvh flex items-center justify-center p-6 text-[14px] text-muted">{children}</div>;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -204,6 +206,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [state, api, isAdmin]);
 
+  // Ctrl / ⌘ K：全站搜索（已有弹窗打开时不叠加）
+  const [searching, setSearching] = useState(false);
+  const ready = state === "ready" && loaded && !isLogin;
+  useEffect(() => {
+    if (!ready) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]")) setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready]);
+
   if (isLogin) return <>{children}</>;
   if (state !== "ready" || !member) return <FullScreenMessage>{t("common.loading")}</FullScreenMessage>;
 
@@ -211,11 +228,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   // 手机底部最多 5 个：不放「员工」，确保「设置」（开启通知）一定在
   const mobileItems = items.filter((n) => n.href !== "/team");
 
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const lastBackup = member.lastBackupAt || 0;
   const backupDue = isAdmin && Date.now() - lastBackup > 30 * 86400000;
 
   return (
-    <div className="min-h-screen bg-paper md:bg-frame md:p-3">
+    <div className="min-h-dvh bg-paper md:bg-frame md:p-3">
       <div className="md:flex md:gap-2.5 md:p-2.5 md:rounded-[32px] md:bg-nav md:min-h-[calc(100vh-24px)]">
         <nav
           aria-label="Main"
@@ -226,6 +244,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[32px] w-auto self-start" />
             <div className="text-[12px] text-[#A39D95]">{t("app.sub")}</div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            aria-keyshortcuts="Control+K Meta+K"
+            className="h-11 px-4 flex-none rounded-full bg-nav-card text-[#C9C4BD] hover:text-white text-[13.5px] flex items-center gap-2.5 cursor-pointer"
+          >
+            <Icon name="search" size={16} />
+            {t("common.search")}
+            <kbd className="ml-auto font-sans text-[12px] text-[#A39D95]">{isMac ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
           <div className="flex flex-col gap-0.5 p-2 rounded-[24px] bg-nav-card">
             {items.map((n) => {
               const active = isActive(path, n.href);
@@ -279,14 +307,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
 
-        <div className="flex-1 min-w-0 pb-[96px] md:pb-0 md:bg-paper md:rounded-[26px]">
-          <div className="md:hidden sticky top-0 z-20 bg-nav text-white pl-4 pr-2.5 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 flex items-center gap-2 rounded-b-[22px]">
+        <div className="flex-1 min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 md:bg-paper md:rounded-[26px]">
+          <div className="md:hidden sticky top-0 z-20 bg-nav text-white pl-4 pr-2.5 pt-[max(6px,env(safe-area-inset-top))] pb-1.5 flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-on-dark.png" alt="ABOUND CREATION" className="h-[24px] w-auto mr-auto" />
-            <LangToggle dark compact />
+            <button
+              type="button"
+              aria-label={t("search.title")}
+              onClick={() => setSearching(true)}
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-[#2C2926] text-white cursor-pointer"
+            >
+              <Icon name="search" />
+            </button>
             <NotificationBell dark />
           </div>
-          <main className="px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
+          <main key={path} className="animate-page-in px-4 sm:px-6 lg:px-7 pt-4 md:pt-5 pb-24 md:pb-10 flex flex-col gap-4 md:gap-5 max-w-[1600px]">
             {loaded ? children : <PageSkeleton label={t("common.loading")} />}
           </main>
         </div>
@@ -294,7 +329,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Mobile"
-        className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-20 grid bg-nav rounded-[24px] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,.25)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 grid bg-nav rounded-t-[22px] px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,.12)] after:absolute after:top-full after:inset-x-0 after:h-24 after:bg-nav"
         style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
       >
         {mobileItems.map((n) => {
@@ -304,6 +339,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               aria-current={active ? "page" : undefined}
+              onClick={(e) => {
+                // 已在这一页：再点一次回到顶部
+                if (path !== n.href) return;
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
               className={cx(
                 "min-h-[50px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 no-underline text-[12px] font-medium",
                 active ? "bg-brand text-white" : "text-[#A39D95] hover:text-white"
@@ -315,6 +356,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+
+      {ready && <QuickCreate />}
+      {ready && searching && <GlobalSearch onClose={() => setSearching(false)} />}
     </div>
   );
 }

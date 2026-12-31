@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { SERVICE_COLORS } from "@/lib/services";
 import type { ServiceType } from "@/lib/types";
 import { dueTone, daysBetween, formatDate, todayStr } from "@/lib/dates";
+import { closeEntry, openEntry } from "@/lib/modalHistory";
+import { animateDialogExit } from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
+import { useFeedback } from "./Feedback";
 
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
@@ -96,7 +99,7 @@ export function ProgressBar({ pct, color }: { pct: number; color?: string }) {
   const w = Math.max(0, Math.min(100, pct));
   return (
     <div className="h-1.5 rounded-full bg-[#EFECE8] overflow-hidden" role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cx("h-full rounded-full", !color && "bg-brand")} style={{ width: `${w > 0 ? Math.max(w, 2) : 0}%`, background: color }} />
+      <div className={cx("h-full rounded-full transition-[width] duration-500 ease-out", !color && "bg-brand")} style={{ width: `${w > 0 ? Math.max(w, 2) : 0}%`, background: color }} />
     </div>
   );
 }
@@ -155,6 +158,22 @@ export function DueLabel({ date, done, className }: { date?: string; done?: bool
   );
 }
 
+const ModalCloseCtx = createContext<() => void>(() => {});
+
+/** 弹窗里的「取消」按钮：有未保存的内容时会先询问 */
+export function ModalCancel({ label }: { label?: string }) {
+  const { t } = useAuth();
+  const close = useContext(ModalCloseCtx);
+  return <Button onClick={close}>{label ?? t("common.cancel")}</Button>;
+}
+
+/** 表单内容与打开时是否不同（给 Modal 的 dirty 用） */
+export function useDirty(value: unknown): boolean {
+  const now = JSON.stringify(value);
+  const [initial] = useState(now);
+  return now !== initial;
+}
+
 export function Modal({
   open,
   onClose,
@@ -163,6 +182,7 @@ export function Modal({
   footer,
   wide,
   side,
+  dirty = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -171,45 +191,155 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
   side?: boolean; // 从右侧滑出的面板
+  dirty?: boolean; // 有未保存的内容：关闭前先询问
 }) {
+  const { t } = useAuth();
+  const { confirm } = useFeedback();
+  const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const asking = useRef(false);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const live = useRef({ onClose, dirty });
+  useLayoutEffect(() => {
+    live.current = { onClose, dirty };
+  });
+
+  /** 所有关闭方式（×、取消、Esc、点外面、返回键、往下拉）都走这里 */
+  const requestClose = useCallback(async () => {
+    if (asking.current) return;
+    if (live.current.dirty) {
+      asking.current = true;
+      const ok = await confirm({
+        title: t("dirty.title"),
+        message: t("dirty.body"),
+        confirmLabel: t("dirty.discard"),
+        cancelLabel: t("dirty.keep"),
+        danger: true,
+      });
+      asking.current = false;
+      if (!ok) return;
+    }
+    live.current.onClose();
+  }, [confirm, t]);
+  const closeRef = useRef(requestClose);
+  useLayoutEffect(() => {
+    closeRef.current = requestClose;
+  });
+
+  // 打开 / 关闭；离开时播放关闭动画，并把返回键那一格收回
+  useLayoutEffect(() => {
     const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+    if (!d || !open) return;
+    if (!d.open) d.showModal();
+    // showModal 会把光标放在第一个按钮（×）；有指定输入框时改放那里
+    d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    openEntry(id, () => {
+      closeRef.current();
+      return !live.current.dirty;
+    });
+    return () => {
+      closeEntry(id);
+      animateDialogExit(d, !!side);
+      if (d.open) d.close();
+    };
+  }, [open, id, side]);
+
+  // 有未保存的内容时，关闭分页或刷新也先提醒
+  useEffect(() => {
+    if (!open || !dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open, dirty]);
+
+  // 手机：按住标题往下拉可关闭
+  const endDrag = () => {
+    const d = ref.current;
+    const s = drag.current;
+    drag.current = null;
+    if (!d || !s || s.dy <= 0) return;
+    const back = () => {
+      d.style.transition = "transform .2s ease-out";
+      d.style.transform = "";
+      setTimeout(() => (d.style.transition = ""), 220);
+    };
+    if (s.dy < 90) return back();
+    if (live.current.dirty) back();
+    requestClose();
+  };
+
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
-      onCancel={(e) => {
+      aria-label={title}
+      data-no-drag
+      onKeyDown={(e) => {
+        // 输入法选字时的 Esc 不关闭弹窗
+        if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
         e.preventDefault();
-        onClose();
+        requestClose();
+      }}
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return; // 例如取消选择文件
+        e.preventDefault();
+        requestClose();
+      }}
+      onClose={(e) => {
+        // 浏览器强制关闭（例如连按返回）：有未保存内容就重新打开再询问
+        if (e.target !== e.currentTarget || !open || !ref.current?.isConnected || ref.current.open) return;
+        if (live.current.dirty) ref.current.showModal();
+        requestClose();
+      }}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) requestClose();
       }}
       className={cx(
         side
-          ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 animate-drawer-in"
-          : "m-auto p-0 rounded-[24px] border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 w-[calc(100%-32px)] max-h-[calc(100vh-48px)]",
-        !side && (wide ? "max-w-[860px]" : "max-w-[560px]")
+          ? "m-0 ml-auto mr-0 inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-[560px] p-0 rounded-none md:rounded-l-[24px] border-0 shadow-[-24px_0_48px_rgba(0,0,0,.14)] bg-white text-ink backdrop:bg-black/25 max-md:max-w-none max-md:animate-sheet-in md:animate-drawer-in"
+          : "p-0 border-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] bg-white text-ink backdrop:bg-black/40 max-md:m-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:animate-sheet-in md:m-auto md:rounded-[24px] md:w-[calc(100%-32px)] md:max-h-[calc(100vh-48px)] md:animate-pop-in",
+        !side && (wide ? "md:max-w-[860px]" : "md:max-w-[560px]")
       )}
     >
       {open && (
-        <div className={cx("flex flex-col", side ? "h-full" : "max-h-[calc(100vh-48px)]")}>
-          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
-            <h2 className="m-0 text-[18px] font-bold">{title}</h2>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className="w-10 h-10 rounded-lg flex items-center justify-center text-muted hover:bg-black/5 cursor-pointer"
+        <ModalCloseCtx.Provider value={requestClose}>
+          <div className={cx("flex flex-col", side ? "h-full" : "max-h-[92dvh] md:max-h-[calc(100vh-48px)]")}>
+            <div
+              className={cx(
+                "relative flex items-center justify-between gap-4 px-5 md:px-6 pb-3 max-md:touch-none max-md:select-none",
+                side ? "pt-[max(20px,env(safe-area-inset-top))]" : "pt-5"
+              )}
+              onPointerDown={(e) => {
+                if (e.pointerType === "mouse" || window.innerWidth >= 768 || (e.target as HTMLElement).closest("button")) return;
+                drag.current = { y: e.clientY, dy: 0 };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!drag.current || !ref.current) return;
+                drag.current.dy = Math.max(0, e.clientY - drag.current.y);
+                ref.current.style.transform = `translateY(${drag.current.dy}px)`;
+              }}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
             >
-              <Icon name="x" />
-            </button>
+              <span aria-hidden="true" className="md:hidden absolute top-[max(8px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 w-9 h-1 rounded-full bg-[#DAD6D0]" />
+              <h2 className="m-0 text-[18px] font-bold min-w-0 break-words">{title}</h2>
+              <button
+                type="button"
+                aria-label={t("common.close")}
+                onClick={requestClose}
+                className="w-11 h-11 -mr-2 flex-none rounded-full flex items-center justify-center text-muted hover:bg-black/5 cursor-pointer"
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+            <div className={cx("px-5 md:px-6 pb-4 overflow-y-auto overflow-x-hidden overscroll-contain flex flex-col gap-4", side && "flex-1 min-h-0", !footer && "max-md:pb-[max(16px,env(safe-area-inset-bottom))]")}>
+              {children}
+            </div>
+            {footer && (
+              <div className="px-5 md:px-6 pt-4 pb-4 max-md:pb-[max(16px,env(safe-area-inset-bottom))] border-t border-line-soft flex flex-wrap justify-end gap-2">{footer}</div>
+            )}
           </div>
-          <div className={cx("px-6 pb-4 overflow-y-auto flex flex-col gap-4", side && "flex-1 min-h-0")}>{children}</div>
-          {footer && <div className="px-6 py-4 border-t border-line-soft flex flex-wrap justify-end gap-2">{footer}</div>}
-        </div>
+        </ModalCloseCtx.Provider>
       )}
     </dialog>
   );
@@ -342,7 +472,7 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "min-h-[40px] md:min-h-[34px] px-4 rounded-full text-[13px] cursor-pointer",
+            "min-h-[40px] md:min-h-[34px] px-3 md:px-4 rounded-full text-[13px] cursor-pointer",
             o.value === value ? "bg-white text-ink font-semibold shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "text-[#57524C]"
           )}
         >
